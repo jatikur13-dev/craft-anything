@@ -259,3 +259,27 @@ Model servers on this computer, such as llama.cpp, LM Studio or Ollama, are foun
 … {n} newer
 Show {n} more
 Show fewer
+Built by: {choice}
+It ran and finished.
+# Agent team labels available in Indonesian and awaiting other locales.
+Automatic skills
+Build workflow
+Claude Code plans and reviews. Select a builder with Build with this or Built by. Each uses its own local profile. Progress is saved with the project.
+Codex coordinator standby
+Coordinator
+Craft matches approved skills to the task, engine and references. See each assignment in the activity feed.
+Decoder uses binary evidence. Gameplay analysis uses video and replay data. The builder receives engine guidance. Review checks UI and game feedback.
+Enable local Claude Code in Settings → AI and select a local Codex or Claude Code builder.
+Full path to a video or a folder with game evidence and assets
+Game reference
+Game reference (optional)
+New project workflow
+Pause to change profiles. Continue picks up the saved plan and progress.
+Project builder
+Project coordinator
+Reconnect saved team
+Set up the team lead in Settings → AI.
+Switching builders keeps the project’s skill versions, decisions, lessons and unfinished task.
+This folder already has a Craft project. Open that project to continue it or select a new folder for a team.
+With a Codex builder, a separate Codex session can take over if Claude reaches its usage or context limit. Uses the same Codex subscription as the builder.
+Your selected agents can read sampled frames, notes and local assets. Paid generation is off.

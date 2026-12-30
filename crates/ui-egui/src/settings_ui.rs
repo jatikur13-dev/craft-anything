@@ -640,11 +640,80 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
     if app.state.screen == crate::state::Screen::Project
         && let Some(workspace) = &app.workspace
     {
-        let builder = app.resolve_builder(workspace.manifest.builder.as_deref());
+        let team = app.state.teams.get(&workspace.root).cloned();
+        let builder = team.as_ref().map(|(name, _, _)| name.clone()).or_else(|| app.resolve_builder(workspace.manifest.builder.as_deref()));
         let label = builder.map_or_else(|| tr("No builder available for a new run."), |name| trf("Builder for a new run: {name}", &[("name", &name)]));
         ui.label(RichText::new(label).color(t.text_dim));
+        if let Some((current, game, lead)) = team {
+            let root = workspace.root.clone();
+            let choices = app.team_choices();
+            let leads = app.lead_choices();
+            ui.add_enabled_ui(!app.runs.is_busy(&root), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr("Project builder"));
+                    let response = widgets::dropdown("team-project-builder").selected_text(&current).show_ui(ui, |ui| {
+                        for name in choices {
+                            if widgets::menu_item(ui, name == current, &name).clicked() {
+                                app.state.teams.insert(root.clone(), (name, game, lead.clone()));
+                            }
+                        }
+                    });
+                    widgets::named(response.response, "Project builder");
+                    ui.label(tr("Project coordinator"));
+                    let response = widgets::dropdown("team-project-coordinator").selected_text(lead.as_deref().unwrap_or("Claude Code")).show_ui(ui, |ui| {
+                        for name in leads {
+                            if widgets::menu_item(ui, Some(&name) == lead.as_ref(), &name).clicked() {
+                                app.state.teams.insert(root.clone(), (current.clone(), game, Some(name)));
+                            }
+                        }
+                    });
+                    widgets::named(response.response, "Project coordinator");
+                });
+            });
+            ui.small(tr("Pause to change profiles. Continue picks up the saved plan and progress."));
+        } else if workspace.root.join(".craft-team/mode.txt").is_file() {
+            let lead = app.state.team_lead.clone().or_else(|| app.lead_choices().into_iter().next());
+            if let Some(name) = app.team_choices().into_iter().next()
+                && lead.is_some()
+                && ui.button(tr("Reconnect saved team")).clicked()
+            {
+                app.state.teams.insert(workspace.root.clone(), (name, true, lead));
+            }
+        }
         ui.add_space(theme::space::XS);
     }
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr("New project workflow"));
+        crate::builders::team_picker(ui, "default-team", &mut app.state.team_route);
+    });
+    if app.state.team_route != crate::state::TeamRoute::Solo {
+        let leads = app.lead_choices();
+        let chosen = app.state.team_lead.clone().or_else(|| leads.first().cloned());
+        let discovered = chosen.as_ref().is_some_and(|name| leads.contains(name) && app.found_agents().any(|a| a.name == *name));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(tr("Coordinator"));
+            let response = widgets::dropdown("team-lead").selected_text(chosen.as_deref().unwrap_or("Set up Claude Code")).show_ui(ui, |ui| {
+                for name in leads {
+                    if widgets::menu_item(ui, Some(&name) == chosen.as_ref(), &name).clicked() {
+                        app.state.team_lead = Some(name);
+                    }
+                }
+            });
+            widgets::named(response.response, "Coordinator");
+            if discovered {
+                ui.small(tr("found on this computer; set up when you start"));
+            }
+        });
+        ui.checkbox(&mut app.state.standby_codex, tr("Codex coordinator standby"));
+        ui.small(tr("With a Codex builder, a separate Codex session can take over if Claude reaches its usage or context limit. Uses the same Codex subscription as the builder."));
+        ui.collapsing(tr("Automatic skills"), |ui|{
+            ui.label(tr("Craft matches approved skills to the task, engine and references. See each assignment in the activity feed."));
+            ui.label(tr("Decoder uses binary evidence. Gameplay analysis uses video and replay data. The builder receives engine guidance. Review checks UI and game feedback."));
+            ui.label(tr("Switching builders keeps the project’s skill versions, decisions, lessons and unfinished task."));
+        });
+        ui.label(RichText::new(tr("Claude Code plans and reviews. Select a builder with Build with this or Built by. Each uses its own local profile. Progress is saved with the project.")).size(theme::CAPTION).color(t.text_dim));
+    }
+    ui.add_space(theme::space::SM);
     if app.backends.is_empty() {
         ui.label(RichText::new(tr("No AI is set up yet. The built-in engines still work; an AI adds plain-words answers.")).color(t.text_dim));
     }

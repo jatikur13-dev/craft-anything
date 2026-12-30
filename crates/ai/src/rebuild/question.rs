@@ -165,9 +165,13 @@ pub fn ask(
             (Box::new(conv), AnsweredFrom::TheFiles, None)
         }
     };
-    let prompt = |from| match from {
-        AnsweredFrom::BuildersSession => format!("{}\n\nQuestion: {question}", context(ws)),
-        AnsweredFrom::TheFiles => format!("{PREAMBLE}{}\n\nQuestion: {question}", context(ws)),
+    let prompt = |from| {
+        let prefix = match from {
+            AnsweredFrom::BuildersSession => "",
+            AnsweredFrom::TheFiles => PREAMBLE,
+        };
+        let request = format!("{prefix}{}\n\nQuestion: {question}", context(ws));
+        crate::reply_prompt(&request, &settings.language).into_owned()
     };
     // Read the builder's total before the question starts: a build turn that finishes meanwhile
     // may advance the same session, and the fork's total includes that too.

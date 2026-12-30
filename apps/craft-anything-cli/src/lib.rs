@@ -6,6 +6,7 @@
 
 #[macro_use]
 mod io;
+mod game_pack;
 
 mod ai_cmd;
 mod error;
@@ -107,6 +108,74 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Inspect pinned skills, role counts and checkpoint status for --project without starting an agent.
+    TeamSkills,
+    /// Read accepted game analysis and verified frame timestamps for --project.
+    GameReport,
+    /// Encrypt a paused team, evidence or original asset folder. Supply the passphrase on private stdin.
+    GamePack {
+        /// memory for .craft-team or evidence, assets for a dedicated folder of game assets.
+        #[arg(long, value_enum)]
+        kind: game_pack::Kind,
+        /// Authenticate and restore the package to a new folder.
+        #[arg(long)]
+        unpack: bool,
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Profile the complete Ghidra inventory. Repeat with the same folder to resume.
+    GameWalk {
+        input: PathBuf,
+        /// Dedicated local checkpoint folder. Contains a private Ghidra database.
+        #[arg(long)]
+        out: PathBuf,
+        /// Maximum new records this invocation. Zero prepares the inventory only.
+        #[arg(long, conflicts_with = "all")]
+        limit: Option<u32>,
+        /// Process all remaining functions within this session's time budget.
+        #[arg(long)]
+        all: bool,
+        /// Check the saved records without starting Ghidra.
+        #[arg(long, conflicts_with_all = ["all", "limit"])]
+        status: bool,
+    },
+    /// Describe functions and connections in a completed local game-walk folder.
+    GameMeaning {
+        folder: PathBuf,
+        #[arg(long, conflicts_with_all = ["all", "id", "status"])]
+        limit: Option<u32>,
+        #[arg(long, conflicts_with_all = ["id", "status"])]
+        all: bool,
+        /// Read a saved entry, e.g. G00067, without running Ghidra.
+        #[arg(long, conflicts_with = "status")]
+        id: Option<String>,
+        #[arg(long)]
+        status: bool,
+        /// Also cache instruction families and candidate links through writable data.
+        #[arg(long, requires = "all", conflicts_with_all = ["limit", "id", "status"])]
+        data_flow: bool,
+        /// Language of the requested entry. Defaults to the saved app language.
+        #[arg(long, value_parser = ["id", "en"], requires = "id")]
+        language: Option<String>,
+    },
+    /// Export a read-only Ghidra game format report. Requires explicit --deep.
+    GameInspect {
+        /// Also run Ghidra analysis and aggregate cross-references to game subsystems.
+        #[arg(long)]
+        systems: bool,
+        /// Include focused gameplay relationships and bounded data-flow measurements. Implies --systems.
+        #[arg(long)]
+        mechanics: bool,
+        /// Probe an explicit list of whole identifiers with Ghidra. Requires --mechanics.
+        #[arg(long, requires = "mechanics")]
+        concepts: Option<PathBuf>,
+        /// Authorized local Windows game EXE.
+        input: PathBuf,
+        /// New folder for the Craft game reference.
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Run the MCP server on stdin/stdout.
     Mcp {
         /// List every tool instead of the Essentials plus enabled toolsets.
@@ -721,6 +790,89 @@ fn dispatch(io: &mut Io<'_>, cli: Cli) -> i32 {
             }
         }
         Command::Setup(a) => setup_cmd::setup(io, &cli.context, a, f),
+        Command::GamePack { input, out, kind, unpack } => {
+            if !cli.context.process_stdio || cli.context.stdin.is_some() {
+                return fail(io, &ToolError::invalid("Use game-pack in the local CLI with a private stdin pipe."), f);
+            }
+            match game_pack::run(input, out, *kind, *unpack) {
+                Ok(v) => {
+                    io.emit(&v, f);
+                    0
+                }
+                Err(e) => fail(io, &ToolError::invalid(e.to_string()), f),
+            }
+        }
+        Command::GameWalk { input, out, limit, all, status } => {
+            if !cli.deep || cli.clean_room || !cli.context.process_stdio {
+                return fail(io, &ToolError::invalid("Game walk requires --deep in the local CLI."), f);
+            }
+            let n = if *all { u32::MAX } else { limit.unwrap_or(1024) };
+            match craft_anything_ai::rebuild::walk_game(input, out, n, *status) {
+                Ok(v) => {
+                    io.emit(&v, f);
+                    0
+                }
+                Err(e) => fail(io, &e, f),
+            }
+        }
+        Command::GameMeaning { folder, limit, all, id, status, language, data_flow } => {
+            if !cli.deep || cli.clean_room || !cli.context.process_stdio {
+                return fail(io, &ToolError::invalid("Game meaning requires --deep in the local CLI."), f);
+            }
+            let lookup = match id {
+                Some(s) => match s.strip_prefix(['G', 'g']).unwrap_or(s).parse::<u32>() {
+                    Ok(n) if n > 0 => Some(n),
+                    _ => return fail(io, &ToolError::invalid("Expected a function ID such as G00067."), f),
+                },
+                None => None,
+            };
+            let n = if *all {
+                u32::MAX
+            } else if *status || lookup.is_some() {
+                0
+            } else {
+                limit.unwrap_or(1024)
+            };
+            match craft_anything_ai::rebuild::game_meaning(folder, n, lookup, language.as_deref(), *data_flow) {
+                Ok(v) => {
+                    io.emit(&v, f);
+                    0
+                }
+                Err(e) => fail(io, &e, f),
+            }
+        }
+        Command::GameInspect { input, out, systems, mechanics, concepts } => {
+            if !cli.deep || cli.clean_room {
+                return fail(io, &ToolError::invalid("Local game inventory requires explicit --deep."), f);
+            }
+            match craft_anything_ai::rebuild::inspect_game_package_with_concepts(input, out, *systems, *mechanics, concepts.as_deref()) {
+                Ok(v) => {
+                    io.emit(&v, f);
+                    0
+                }
+                Err(e) => fail(io, &e, f),
+            }
+        }
+        Command::GameReport => {
+            let Some(project) = cli.project.as_deref() else { return fail(io, &ToolError::invalid("Use --project with the team project folder."), f) };
+            match craft_anything_ai::rebuild::team_game_report(project) {
+                Ok(v) => {
+                    io.emit(&v, f);
+                    0
+                }
+                Err(e) => fail(io, &e, f),
+            }
+        }
+        Command::TeamSkills => {
+            let Some(project) = cli.project.as_deref() else { return fail(io, &ToolError::invalid("Use --project with the team project folder."), f) };
+            match craft_anything_ai::rebuild::team_skill_status(project) {
+                Ok(v) => {
+                    io.emit(&v, f);
+                    0
+                }
+                Err(e) => fail(io, &e, f),
+            }
+        }
         Command::Doctor(a) => setup_cmd::doctor(io, &cli.context, a, f),
         Command::Uninstall(a) => setup_cmd::uninstall(io, &cli.context, a, f),
         Command::Commands => commands(io, &cli.context, f),

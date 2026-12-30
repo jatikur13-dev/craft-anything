@@ -15,6 +15,16 @@ fn invoke(args: &[&str]) -> Ran {
 }
 
 #[test]
+fn data_flow_never_starts_on_a_read_only_or_limited_request() {
+    use clap::Parser;
+    let base = ["craft-anything-cli", "--deep", "game-meaning", "folder", "--data-flow"];
+    for extra in [&["--limit", "10"][..], &["--status"], &["--id", "G00067"], &[]] {
+        assert!(super::Cli::try_parse_from(base.into_iter().chain(extra.iter().copied())).is_err());
+    }
+    assert!(super::Cli::try_parse_from(base.into_iter().chain(["--all"])).is_ok());
+}
+
+#[test]
 fn help_and_version_go_to_stdout_and_succeed_everywhere() {
     for args in [&["--help"][..], &["-h"], &["help", "setup"], &["setup", "--help"], &["ai", "model", "--help"], &["rebuild", "-h"]] {
         let r = invoke(args);

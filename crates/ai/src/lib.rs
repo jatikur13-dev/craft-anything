@@ -33,6 +33,20 @@ pub mod requests;
 pub mod ssh;
 pub mod window;
 
+/// Apply the language at dispatch, including follow-ups and replacement builders.
+/// Keep the stored user message, project language and machine-readable protocols intact.
+pub fn reply_prompt<'a>(text: &'a str, language: &str) -> std::borrow::Cow<'a, str> {
+    if is_indonesian(language) {
+        format!("{text}\n\n[Craft] Jawab dalam Bahasa Indonesia, termasuk pertanyaan klarifikasi, pilihan jawaban, kemajuan, dan ringkasan untuk pengguna. Ikuti permintaan bahasa khusus pengguna. Pertahankan bahasa proyek, kode, nama berkas, perintah, nama alat, kunci JSON, dan nilai protokol yang diwajibkan.").into()
+    } else {
+        text.into()
+    }
+}
+
+fn is_indonesian(tag: &str) -> bool {
+    tag.trim().split(['-', '_', '.', '@']).next().is_some_and(|s| s.eq_ignore_ascii_case("id"))
+}
+
 pub use agent::FULL_TOOLS_BUDGET;
 pub use billing::{Billing, SignIn, billing_of};
 pub use cli_agents::models::{AgentModel, ModelContext};

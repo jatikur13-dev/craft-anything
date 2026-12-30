@@ -25,6 +25,21 @@ pub enum Screen {
     Workbench,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TeamRoute {
+    #[default]
+    Solo,
+    Craft,
+}
+impl TeamRoute {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Solo => "Single builder",
+            Self::Craft => "Agent team",
+        }
+    }
+}
+
 /// What the person is about to make (the Home prompt).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MakeDraft {
@@ -46,6 +61,9 @@ pub struct MakeDraft {
     /// The builder may generate pictures and 3D models for this game (saved with the project).
     #[serde(default)]
     pub generate_assets: bool,
+    /// Optional input for a new team game.
+    #[serde(default)]
+    pub game_reference: String,
     /// The person chose to build without Ghidra (Deep mode with the built-in decompiler) this time.
     #[serde(default)]
     pub skip_ghidra: bool,
@@ -90,6 +108,7 @@ impl Default for MakeDraft {
             found: None,
             builder: None,
             generate_assets: false,
+            game_reference: String::new(),
             skip_ghidra: false,
             look: false,
             mine: false,
@@ -492,6 +511,15 @@ pub struct UiState {
     /// dismissed, so a later message never hides one.
     pub toasts: Vec<(String, bool)>,
     pub make: MakeDraft,
+    /// Local consent, keyed by project directory. Never trust a downloaded project to opt in.
+    #[serde(default)]
+    pub teams: BTreeMap<PathBuf, (String, bool, Option<String>)>,
+    #[serde(default)]
+    pub team_lead: Option<String>,
+    #[serde(default)]
+    pub standby_codex: bool,
+    #[serde(default)]
+    pub team_route: TeamRoute,
     /// The open project's activity.
     pub feed: Vec<FeedItem>,
     /// The follow-up box on the project screen.
@@ -734,6 +762,10 @@ impl Default for UiState {
             url_input: String::new(),
             toasts: Vec::new(),
             make: MakeDraft::default(),
+            teams: BTreeMap::new(),
+            team_lead: None,
+            standby_codex: false,
+            team_route: TeamRoute::Solo,
             feed: Vec::new(),
             project_input: String::new(),
             project_attachments: Vec::new(),

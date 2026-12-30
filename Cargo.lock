@@ -1470,11 +1470,13 @@ dependencies = [
  "craft-anything-setup",
  "ctrlc",
  "log",
+ "ring",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "winresource",
+ "zeroize",
 ]
 
 [[package]]

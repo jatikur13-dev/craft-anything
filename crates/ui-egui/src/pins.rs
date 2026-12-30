@@ -149,7 +149,8 @@ impl CraftApp {
                         self.toast(tr("It's already open. Right-click it to open another copy."), false);
                     }
                 } else if !v["closed_at_once"].is_null() {
-                    self.toast(quit_at_once(&v), true);
+                    let (text, is_error) = quit_at_once(&v);
+                    self.toast(text, is_error);
                 } else {
                     self.toast(tr("Starting… it opens in its own window."), false);
                 }
@@ -170,10 +171,15 @@ impl CraftApp {
     }
 }
 
-/// What to say when a program closed straight away without an error code: its last output, if any.
-pub(crate) fn quit_at_once(v: &Value) -> String {
+/// What to say when a program closed straight away, and whether it is an error: exit code 0 is a
+/// tool that ran and finished (#3400); a non-zero or missing code keeps the error style.
+pub(crate) fn quit_at_once(v: &Value) -> (String, bool) {
     let said = v["last_output"].as_str().and_then(|s| s.lines().rev().find(|l| !l.trim().is_empty())).unwrap_or_default();
-    if said.is_empty() { tr("It closed straight away.") } else { format!("{} {said}", tr("It closed straight away. It said:")) }
+    if v["closed_at_once"]["code"].as_i64() == Some(0) {
+        (if said.is_empty() { tr("It ran and finished.") } else { format!("{} {said}", tr("It ran and finished. It said:")) }, false)
+    } else {
+        (if said.is_empty() { tr("It closed straight away.") } else { format!("{} {said}", tr("It closed straight away. It said:")) }, true)
+    }
 }
 
 /// The sidebar's Pinned section: nothing until something is pinned.
@@ -460,6 +466,16 @@ mod tests {
         assert!(app.state.toasts.is_empty(), "its window came forward: {:?}", app.state.toasts);
         app.pin_done("project_pin_open", Ok(json!({"already_running": true, "brought_to_front": false, "pid": 7})));
         assert!(app.state.toasts.iter().any(|(text, _)| text.contains("already open")), "where it couldn't: {:?}", app.state.toasts);
+    }
+
+    #[test]
+    fn a_tool_that_exits_cleanly_is_not_an_error() {
+        let (text, is_error) = quit_at_once(&json!({"closed_at_once": {"code": 0}, "last_output": "hello\n"}));
+        assert_eq!(text, "It ran and finished. It said: hello");
+        assert!(!is_error);
+        for v in [json!({"closed_at_once": {"code": 1}, "last_output": "boom"}), json!({"closed_at_once": {}, "last_output": ""})] {
+            assert!(quit_at_once(&v).1, "{v}");
+        }
     }
 
     #[test]

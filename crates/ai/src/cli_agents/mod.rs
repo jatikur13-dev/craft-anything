@@ -29,7 +29,7 @@ use craft_anything_evidence::{ErrorCode, ToolError};
 use craft_anything_platform::process::Process;
 use craft_anything_platform::sync::Mutex;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -877,6 +877,8 @@ pub struct StreamParser {
     /// The stream line that ended the turn ([`Self::saw_result`]), as printed: an empty turn's log
     /// keeps it, and not the rest of the stream, which may echo the person's message (#2431).
     pub result_line: Option<String>,
+    pub stream_text: String,
+    pub seen_kinds: HashSet<String>,
 }
 
 fn short_tool(name: &str) -> String {
@@ -928,6 +930,8 @@ impl StreamParser {
             did_work: false,
             said_error: false,
             result_line: None,
+            stream_text: String::new(),
+            seen_kinds: HashSet::new(),
         }
     }
 
@@ -1614,7 +1618,7 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
         proc = proc.stdin_bytes(adapter.stdin_text(&preamble, text));
     }
     let result = proc.run();
-    let p = parser.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut p = parser.lock().unwrap_or_else(PoisonError::into_inner);
     if p.session_missing {
         // The id it reported is the one it couldn't find: the next message starts a new session.
         *session.lock().unwrap_or_else(PoisonError::into_inner) = None;
@@ -1627,7 +1631,27 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
     // genuine protocol failure (`p.failure`, handled above) and a deadline hit before any result
     // was parsed still are: this never excuses a turn that didn't finish.
     let ended_after_result = p.saw_result && matches!(result.as_ref().err().map(|e| e.code), Some(ErrorCode::Cancelled) | Some(ErrorCode::TimedOut));
-    if p.failure.is_none() {
+    let cut_short = result.as_ref().is_ok_and(|out| out.success)
+        && adapter.expects_terminal_result()
+        && !p.saw_result
+        && !p.said_error
+        && !p.session_missing
+        && p.failure.is_none()
+        && !failed_tools.load(Ordering::SeqCst)
+        && !stop.is_stopped();
+    if cut_short {
+        if !p.stream_text.is_empty() {
+            let _ = tx.send(AgentEvent::TextDelta { text: std::mem::take(&mut p.stream_text) });
+        }
+        p.said_error = true;
+        p.failure = Some(TurnFailure::new(FailureKind::Unknown));
+        *failure.lock().unwrap_or_else(PoisonError::into_inner) = p.failure;
+        let _ = tx.send(AgentEvent::Error {
+            message: format!("{name} stopped without finishing the turn."),
+            remediation: Some("Try again. If it keeps happening, check the agent in a terminal first.".into()),
+            log: None,
+        });
+    } else if p.failure.is_none() {
         let failed = match &result {
             Ok(out) if !out.success => Some(TurnFailure::process_exit(out.code)),
             Err(e) if e.code != ErrorCode::Cancelled && !ended_after_result => Some(TurnFailure::from_process(e)),
@@ -1636,7 +1660,7 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
         *failure.lock().unwrap_or_else(PoisonError::into_inner) = failed;
     }
     let unfinished = match &result {
-        Ok(out) => !out.success,
+        Ok(out) => !out.success || cut_short,
         Err(_) => true,
     };
     // #2431: the agent ended the turn cleanly, but its own count says it read and wrote nothing,
@@ -4061,13 +4085,12 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
         let exe = std::env::current_exe().unwrap().display().to_string().replace('%', "%%");
         let script = format!(
             "@echo off\r\nsetlocal DisableDelayedExpansion\r\n\
-             if \"%~1\"==\"--help\" (echo --profile& exit /b 0)\r\n\
-             if not \"%~5\"==\"\" exit /b 2\r\n\
+             if \"%~1\"==\"headless\" if \"%~2\"==\"--help\" (echo --json --session-id& exit /b 0)\r\n\
              echo %*> \"%~dp0argv\"\r\n\
              set \"{STDIN_ECHO_ENV}=%~dp0stdin\"\r\n\
              \"{exe}\" --exact --test-threads=1 cli_agents::tests::stdin_echo_child >nul\r\n\
              if errorlevel 1 exit /b 1\r\n\
-             echo DSH_STDIN_FIXTURE_OK\r\n"
+             echo {{\"type\":\"final\",\"sessionId\":\"dsh-fixture\",\"reason\":{{\"kind\":\"completed\"}},\"text\":\"DSH_STDIN_FIXTURE_OK\"}}\r\n"
         );
         std::fs::write(&program, script).unwrap();
         let cases = [
@@ -4098,6 +4121,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
             assert_eq!(std::fs::read(dir.path().join("stdin")).unwrap(), format!("{preamble}{prompt}").as_bytes());
             let argv = std::fs::read_to_string(dir.path().join("argv")).unwrap();
             assert!(argv.starts_with("--profile headless --patch "), "{argv}");
+            assert!(argv.contains(" --json"), "{argv}");
             assert!(!argv.trim_end().ends_with(" -"), "old Harness versions would run a literal dash: {argv}");
             assert!(!argv.contains(&prompt), "task text must not appear in argv");
         }

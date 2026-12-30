@@ -43,6 +43,33 @@ pub struct RebuildArgs {
     /// such as `Claude Code`).
     #[arg(long)]
     pub backend: Option<String>,
+    /// Coordinate the selected builder and a Claude Code lead using Craft's local agent profiles.
+    #[arg(long, requires = "backend")]
+    pub team: bool,
+    /// Name of the local Claude Code profile for planning and review.
+    #[arg(long, requires = "team")]
+    pub lead: Option<String>,
+    /// Use a separate turn of this local Codex builder when the Claude coordinator hits a reported usage or context limit.
+    #[arg(long, requires = "team")]
+    pub standby_codex: bool,
+    /// Pause immediately after the decoder has reported, before planning.
+    #[arg(long, requires = "team")]
+    pub pause_after_decode: bool,
+    /// Stop after a gameplay analyst reports, before planning or building.
+    #[arg(long, requires = "team", conflicts_with = "pause_after_decode")]
+    pub pause_after_analysis: bool,
+    /// Select a short local gameplay tutorial. Repeat up to six times alongside a reference folder.
+    #[arg(long, requires = "game_reference")]
+    pub game_clip: Vec<PathBuf>,
+    /// Require UX timing observations on the final team task.
+    #[arg(long, requires = "team")]
+    pub game_ux: bool,
+    /// Sample a local clip or import a game evidence folder. The chosen agents can read these references.
+    #[arg(long, requires = "team", conflicts_with = "continue_in")]
+    pub game_reference: Option<PathBuf>,
+    /// Pause on a checkpoint so another builder can take over.
+    #[arg(long, requires = "team")]
+    pub pause_at_checkpoint: bool,
     /// Refinement rounds after the first build.
     #[arg(long, default_value_t = 2)]
     pub rounds: u32,
@@ -57,6 +84,9 @@ pub struct RebuildArgs {
     /// within the project's asset budget). Change it later with `project-assets-allow`.
     #[arg(long)]
     pub generate_assets: bool,
+    /// Seal a dedicated local asset folder after a successful build. Pipe a passphrase over private stdin.
+    #[arg(long, num_args=2, value_names=["FOLDER","NEW_PACKAGE"], requires="unattended")]
+    pub seal_assets: Vec<PathBuf>,
 }
 
 pub fn rebuild(io: &mut Io<'_>, cli: &Cli, a: &RebuildArgs) -> i32 {
@@ -102,6 +132,16 @@ fn ensure_agent(io: &mut Io<'_>, context: &crate::Context, hub: &AiHub, requeste
 
 /// The `rebuild` command: open or make the project, start the run, and print its events until it ends.
 fn run(io: &mut Io<'_>, cli: &Cli, a: &RebuildArgs) -> Result<bool, ToolError> {
+    // Consume private input before any agent starts. Never include it in the build request.
+    let mut seal = if let [src, dest] = a.seal_assets.as_slice() {
+        if !cli.context.process_stdio || cli.context.stdin.is_some() || !a.unattended {
+            return Err(ToolError::invalid("Asset export requires a local unattended build and private stdin"));
+        }
+        super::game_pack::validate_paths(src, dest, false).map_err(|e| ToolError::invalid(e.to_string()))?;
+        Some((src, dest, super::game_pack::passphrase().map_err(|e| ToolError::invalid(e.to_string()))?))
+    } else {
+        None
+    };
     let engine = make_engine_in(&cli.context, None, cli.deep_for_run())?;
     let hub = cli.context.hub(engine.clone());
     // Before the build starts, while no session lock is held (#1225).
@@ -111,6 +151,9 @@ fn run(io: &mut Io<'_>, cli: &Cli, a: &RebuildArgs) -> Result<bool, ToolError> {
     if a.build_with.is_some() && a.continue_in.is_some() {
         return Err(ToolError::invalid("--build-with is for new projects; a project keeps the stack it was built with.")
             .with_remediation("Leave out --build-with, or start a new project."));
+    }
+    if a.generate_assets && a.team {
+        return Err(ToolError::invalid("Agent teams use local assets. Use --game-reference with an export folder."));
     }
     if a.generate_assets && a.continue_in.is_some() {
         return Err(ToolError::invalid("--generate-assets is for new projects.").with_remediation("Use project-assets-allow for an existing project."));
@@ -166,6 +209,13 @@ fn run(io: &mut Io<'_>, cli: &Cli, a: &RebuildArgs) -> Result<bool, ToolError> {
             (ws, rebuild::project::attached_request(attached, &a.request))
         }
     };
+    if let Some(input) = &a.game_reference {
+        if a.game_clip.is_empty() {
+            rebuild::stage_game_reference(&ws, input)?;
+        } else {
+            rebuild::stage_game_study(&ws, input, &a.game_clip)?;
+        }
+    }
     outln!(io, "Project: {}", ws.root.display());
     // The saved builder may be off or gone; say who builds once the run has started, so a failed
     // start doesn't claim an AI that never ran.
@@ -174,6 +224,12 @@ fn run(io: &mut Io<'_>, cli: &Cli, a: &RebuildArgs) -> Result<bool, ToolError> {
     let shown = message.clone();
     let good_enough = engine.session().settings.build.good_enough;
     let opts = RunOptions {
+        team_game: a.team.then_some(a.game_ux || a.game_reference.is_some()),
+        team_lead: a.lead.clone(),
+        standby_codex: a.standby_codex,
+        pause_after_decode: a.pause_after_decode,
+        pause_after_analysis: a.pause_after_analysis,
+        pause_at_checkpoint: a.pause_at_checkpoint,
         backend: a.backend.clone(),
         message,
         shown,
@@ -234,6 +290,9 @@ fn run(io: &mut Io<'_>, cli: &Cli, a: &RebuildArgs) -> Result<bool, ToolError> {
                             format!("Stopped: {message}")
                         }
                     );
+                    if paused {
+                        seal = None;
+                    }
                     ok = o;
                 }
             }
@@ -242,6 +301,12 @@ fn run(io: &mut Io<'_>, cli: &Cli, a: &RebuildArgs) -> Result<bool, ToolError> {
             break;
         }
         std::thread::sleep(Duration::from_millis(100));
+    }
+    if ok && let Some((src, dest, password)) = seal {
+        super::game_pack::validate_paths(src, dest, false)
+            .and_then(|()| super::game_pack::pack(src, dest, super::game_pack::Kind::Assets, &password))
+            .map_err(|e| ToolError::invalid(format!("Build finished, but asset export failed. Use game-pack to retry. {e}")))?;
+        outln!(io, "Encrypted asset package saved.");
     }
     Ok(ok)
 }

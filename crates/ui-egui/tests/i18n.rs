@@ -127,6 +127,7 @@ fn chinese_startup_language_menu_and_saved_selection() {
         assert!(restored.state().engine.session().settings.language.is_empty());
     }
     for (code, native, label) in [
+        ("id", "Bahasa Indonesia", "Bahasa"),
         ("de", "Deutsch", "Sprache"),
         ("fr", "Français", "Langue"),
         ("it", "Italiano", "Lingua"),
@@ -145,6 +146,7 @@ fn chinese_startup_language_menu_and_saved_selection() {
     i18n::set_language("unsupported-locale");
     assert_eq!(i18n::language(), "en");
     assert_eq!(i18n::tr("Settings"), "Settings");
+    indonesian_prompts_and_saved_selection(temp.path());
     builder_replacement_notices(temp.path());
 }
 
@@ -256,5 +258,35 @@ fn builder_replacement_notices(dir: &Path) {
             assert_eq!(h.state().state.toasts.last(), Some(&(notice(saved, used), false)), "{code}: Just ask");
         }
     }
+    i18n::set_language("en");
+}
+
+fn indonesian_prompts_and_saved_selection(dir: &Path) {
+    let settings = Settings { mode: Mode::Beginner, first_run_done: true, language: "en".into(), ..Default::default() };
+    let mut h = harness(settings, dir);
+    h.run_steps(3);
+    h.get_by_value("English").click();
+    h.run();
+    h.get_by_label("Bahasa Indonesia").scroll_to_me();
+    h.run();
+    h.get_by_label("Bahasa Indonesia").click();
+    h.run_steps(3);
+    h.get_by_label("Bahasa");
+    let file = dir.join("id-test.toml");
+    let mut selected = h.state().engine.session().settings.clone();
+    selected.save_to(&file).unwrap();
+    drop(h);
+    let mut restored = harness(Settings::load_from(&file), dir);
+    restored.run_steps(3);
+    restored.get_by_value("Bahasa Indonesia");
+    let language = restored.state().engine.session().settings.language.clone();
+    for request in ["Ask which mode to use", "Resume in a different builder", "Review the plan"] {
+        let sent = craft_anything_ai::reply_prompt(request, &language);
+        assert!(sent.contains("Bahasa Indonesia") && sent.contains("pertanyaan klarifikasi") && sent.starts_with(request));
+        assert_eq!(craft_anything_ai::reply_prompt(request, "en"), request);
+    }
+    assert_eq!(i18n::language_from_tag("id_ID.UTF-8"), Some("id"));
+    assert_eq!(i18n::trf("Opened {name}", &[("name", "game.exe")]), "Membuka game.exe");
+    assert_eq!(i18n::tr("Automatic skills"), "Pemilihan keahlian otomatis");
     i18n::set_language("en");
 }

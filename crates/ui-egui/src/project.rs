@@ -137,6 +137,18 @@ impl CraftApp {
             self.start_after_roles = Some(draft);
             return;
         }
+        let route = self.state.team_route;
+        let coordinated = route != crate::state::TeamRoute::Solo && !draft.mine;
+        let lead = self.state.team_lead.clone().or_else(|| self.lead_choices().into_iter().next());
+        if coordinated {
+            if !self.lead_choices().iter().any(|name| Some(name) == lead.as_ref()) {
+                return self.toast(tr("Set up the team lead in Settings → AI."), true);
+            }
+            let selected = draft.ai.clone().or_else(|| self.default_builder());
+            if !self.team_choices().iter().any(|name| Some(name) == selected.as_ref()) {
+                return self.toast(tr("Enable local Claude Code in Settings → AI and select a local Codex or Claude Code builder."), true);
+            }
+        }
         let Some(backend) = self.builder_backend(draft.ai.as_deref()) else { return self.need_builder(true) };
         // Make's pictures are still being checked: start once they are in.
         if self.pending_make_checks > 0 {
@@ -169,12 +181,15 @@ impl CraftApp {
         // The person's own project keeps its folder's name; anything else is named for what's made.
         let own = draft.folder.as_deref().and_then(Path::file_name).filter(|_| draft.mine);
         let name = own.map_or_else(|| suggest_name(&request, &target), |n| n.to_string_lossy().into_owned());
-        let (projects_dir, budget, generate) = (self.settings.projects_dir(), self.settings.assets.budget(), game && draft.generate_assets);
+        let (projects_dir, budget, generate) = (self.settings.projects_dir(), self.settings.assets.budget(), game && !coordinated && draft.generate_assets);
         let build_budget = self.settings.build.spending_limit();
         // The folder, its records and copies of the pictures are written on a worker (a slow or
         // network drive must not freeze the window); `created` starts the build.
         self.creating = Some(self.jobs.spawn(tr("Create the project"), false, move |_| {
             let attached = draft.folder.as_deref().is_some_and(rebuild::project::has_project);
+            if coordinated && attached {
+                return Err(tr("This folder already has a Craft project. Open that project to continue it or select a new folder for a team."));
+            }
             // A new project starts with the stack, asset budget, build spending limit and builder
             // from Make, in its first save; a folder that already held one keeps what the person
             // set there.
@@ -192,9 +207,13 @@ impl CraftApp {
                 None => Workspace::create_with(&projects_dir, &name, &request, target, fill),
             };
             let ws = created.map_err(|e| e.for_people())?;
+            if coordinated && game && !draft.game_reference.trim().is_empty() {
+                rebuild::stage_game_reference(&ws, Path::new(draft.game_reference.trim().trim_matches('"'))).map_err(|e| e.for_people())?;
+            }
             let pictures = ws.add_references(&draft.pictures).err().map(|e| e.message);
             let feed = if attached { feed::for_display_with(&ws, delivery_notice) } else { Vec::new() };
-            Ok(Done::Created { ws: Box::new(ws), request, backend, pictures, attached, feed })
+            let team = (coordinated && !attached).then_some((game, lead));
+            Ok(Done::Created { ws: Box::new(ws), request, backend, pictures, attached, feed, team })
         }));
     }
 
@@ -270,7 +289,21 @@ impl CraftApp {
     }
 
     /// Start a run, or queue it when as many as Settings allows are already building.
-    fn launch(&mut self, ws: Workspace, opts: RunOptions) -> Result<Started, craft_anything_engine::evidence::ToolError> {
+    fn launch(&mut self, ws: Workspace, mut opts: RunOptions) -> Result<Started, craft_anything_engine::evidence::ToolError> {
+        if let Some((name, game, lead)) = self.state.teams.get(&ws.root).cloned() {
+            if !self.team_choices().contains(&name) || self.builder_backend(Some(&name)).as_ref() != Some(&name) {
+                return Err(craft_anything_engine::evidence::ToolError::invalid(
+                    "Team builder unavailable. Check Claude Code and the builder in Settings → AI.",
+                ));
+            }
+            opts.standby_codex = self.state.standby_codex && self.backends.iter().chain(self.found_agents()).any(|b| b.name == name && b.model == "codex");
+            opts.backend = Some(name);
+            opts.team_game = Some(game);
+            let lead = self.prepare_team_lead(lead.as_deref()).ok_or_else(|| {
+                craft_anything_engine::evidence::ToolError::invalid("Team coordinator unavailable. Check the selected Claude Code profile in Settings → AI.")
+            })?;
+            opts.team_lead = Some(lead);
+        }
         self.runs.set_limit(self.settings.build.parallel);
         self.runs.set_held(self.installing_update());
         // Cleared even when the start fails, so an error card never shows an earlier run's use,
@@ -2551,7 +2584,7 @@ fn ask_card(app: &mut CraftApp, ui: &mut Ui, r: &Request, answered: Option<&str>
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             icons::show(ui, if approval { "shield" } else { "circle-help" }, theme::icon::LG, border);
-            let title = if approval { trf("May I {action}?", &[("action", &lower_first(&r.title))]) } else { r.title.clone() };
+            let title = if approval { trf("May I {action}?", &[("action", &lower_first(&r.title))]) } else { tr(&r.title) };
             ui.add(egui::Label::new(RichText::new(title).font(theme::semibold(theme::BODY))).wrap());
         });
         if !r.detail.is_empty() {
@@ -2563,7 +2596,7 @@ fn ask_card(app: &mut CraftApp, ui: &mut Ui, r: &Request, answered: Option<&str>
                         ui.label(RichText::new(&r.detail).font(theme::mono(theme::CODE)).color(t.text_dim));
                     });
             } else {
-                ui.add(egui::Label::new(RichText::new(&r.detail).color(t.text_dim)).wrap());
+                ui.add(egui::Label::new(RichText::new(tr(&r.detail)).color(t.text_dim)).wrap());
             }
         }
         ui.add_space(theme::space::SM);
@@ -2600,7 +2633,7 @@ fn ask_card(app: &mut CraftApp, ui: &mut Ui, r: &Request, answered: Option<&str>
         ui.horizontal_wrapped(|ui| {
             for c in &r.choices {
                 if widgets::secondary(ui, None, c).clicked() {
-                    out = Some((r.id.clone(), Answer { choice: Some(c.clone()), ..Default::default() }, c.clone()));
+                    out = Some((r.id.clone(), Answer { choice: Some(c.clone()), ..Default::default() }, tr(c)));
                 }
             }
         });

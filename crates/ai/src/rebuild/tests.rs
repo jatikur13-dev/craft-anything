@@ -593,6 +593,7 @@ fn notes_added_while_it_works_reach_the_agent_at_its_next_step() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -743,6 +744,7 @@ fn notes_worker(ws: &Workspace, run: &RebuildRun) -> Worker {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -960,6 +962,25 @@ mod typed_retries {
         fn is_busy(&self) -> bool {
             false
         }
+    }
+
+    #[test]
+    fn reply_language_reaches_a_replacement_without_rewriting_the_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path(), "Local", "Build a game", TargetRef::None).unwrap();
+        let mut worker = check_worker(&ws, false);
+        worker.engine.session().settings.language = "id-ID".into();
+        let mut lead = FailingConversation::new([None], true);
+        let mut replacement = FailingConversation::new([None, None], false);
+        let order = "Read ORDER.md and return reply.json";
+        for agent in [&mut lead, &mut replacement] {
+            worker.converse(&mut ws, agent, order).unwrap();
+            assert!(agent.sent[0].starts_with(order));
+            assert!(agent.sent[0].contains("Bahasa Indonesia"));
+        }
+        worker.engine.session().settings.language = "en".into();
+        worker.converse(&mut ws, &mut replacement, order).unwrap();
+        assert_eq!(replacement.sent[1], order);
     }
 
     /// A retryable CLI failure is retried without asking for a fresh external session.
@@ -1856,6 +1877,7 @@ fn an_api_backend_builds_with_the_build_tools() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -2069,6 +2091,7 @@ fn the_mechanics_sheet_is_required_without_claiming_effective_behavior() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -2949,7 +2972,7 @@ mod picking_up_a_build {
         };
         let mut opts = RunOptions::default();
         opts.kinds.register(Arc::new(FlakyKind));
-        let error = worker.run(&mut ws, entry, Some(api), None, super::super::KeptHistory { in_mode: true, elsewhere: false }, &opts).unwrap_err();
+        let error = worker.run(&mut ws, (entry, None), Some(api), None, super::super::KeptHistory { in_mode: true, elsewhere: false }, &opts).unwrap_err();
         assert!(error.message.contains("two builder turns"), "{error:?}");
         assert_eq!(seen.lock().unwrap().len(), 2);
     }
@@ -3068,7 +3091,8 @@ mod picking_up_a_build {
                 };
                 let mut opts = RunOptions::default();
                 opts.kinds.register(Arc::new(NoteKind { notes: worker.notes.clone(), add: mode == "queued-check", text }));
-                let error = worker.run(&mut ws, entry, Some(api), None, super::super::KeptHistory { in_mode: true, elsewhere: false }, &opts).unwrap_err();
+                let error =
+                    worker.run(&mut ws, (entry, None), Some(api), None, super::super::KeptHistory { in_mode: true, elsewhere: false }, &opts).unwrap_err();
                 assert!(error.message.contains("two builder turns"), "{error:?}");
                 let requests = seen.lock().unwrap();
                 let expected = if text.trim().is_empty() {
@@ -4000,6 +4024,7 @@ pub(crate) fn check_worker(ws: &Workspace, deep: bool) -> Worker {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
     }
@@ -4937,6 +4962,7 @@ fn preparing_the_builders_agent_does_not_lock_up() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -4984,6 +5010,7 @@ fn the_run_answers_the_builders_own_check_during_its_turn() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -5027,6 +5054,7 @@ fn a_stopped_build_answers_the_check_it_took() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -5253,6 +5281,7 @@ fn decompiling_once_is_remembered_by_the_project() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -5322,6 +5351,7 @@ fn a_build_says_why_it_refused_a_tool_that_needs_consent() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -5609,6 +5639,7 @@ fn a_note_the_builder_took_at_a_step_joins_the_feed_and_isnt_sent_again() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -6183,6 +6214,7 @@ fn a_session_left_on_another_computer_starts_a_new_one_from_the_project() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -6243,6 +6275,7 @@ fn a_missing_session_with_nothing_to_start_from_is_said_plainly() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -6314,6 +6347,7 @@ fn the_builders_conversation_travels_with_the_project() {
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -6411,6 +6445,7 @@ fn waiting_for_another_analysis(d: &Path, limit_secs: u64) -> (Worker, std::sync
         keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
         kept_checks: Mutex::default(),
         long_step: Default::default(),
+        reply_language: String::new(),
         spend: Default::default(),
         gate: None,
         assets: false,
@@ -6509,6 +6544,7 @@ fn a_later_run_opens_the_projects_program_again_for_the_builder() {
             keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
             kept_checks: Mutex::default(),
             long_step: Default::default(),
+            reply_language: String::new(),
             spend: Default::default(),
             gate: None,
             assets: false,

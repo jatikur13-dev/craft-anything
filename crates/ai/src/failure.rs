@@ -17,6 +17,8 @@ pub enum FailureKind {
     /// A plan's allowance (Claude's 5-hour or weekly limit) is used up: it comes back in hours,
     /// so trying again before then only fails again (#1919).
     UsageLimit,
+    /// The local agent explicitly rejected this turn for exceeding its context.
+    ContextLimit,
     Unknown,
 }
 
@@ -102,6 +104,7 @@ impl TurnFailure {
             "authentication_failed" | "oauth_org_not_allowed" | "cloud_credential_error" => FailureKind::Authentication,
             "billing_error" | "account_on_hold" => FailureKind::Billing,
             "invalid_request" | "model_not_found" => FailureKind::Configuration,
+            "context_length_exceeded" | "prompt_too_long" | "context_window_exceeded" => FailureKind::ContextLimit,
             "rate_limit" => FailureKind::RateLimited,
             "server_error" | "overloaded" => FailureKind::Transient,
             _ => FailureKind::Unknown,

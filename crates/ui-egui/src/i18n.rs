@@ -31,6 +31,7 @@ macro_rules! catalog {
 
 pub static LANGUAGES: &[LangInfo] = &[
     LangInfo { code: "en", name: "English", source: "" },
+    LangInfo { code: "id", name: "Bahasa Indonesia", source: catalog!("id") },
     LangInfo { code: "de", name: "Deutsch", source: catalog!("de") },
     LangInfo { code: "ka", name: "ქართული", source: catalog!("ka") },
     LangInfo { code: "fr", name: "Français", source: catalog!("fr") },

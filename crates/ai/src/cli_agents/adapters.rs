@@ -185,6 +185,9 @@ pub trait AgentAdapter: Send + Sync {
     fn streams_json(&self) -> bool {
         true
     }
+    fn expects_terminal_result(&self) -> bool {
+        false
+    }
     /// Events for one parsed JSON line.
     fn parse(&self, _p: &mut StreamParser, _v: &Value) -> Vec<AgentEvent> {
         Vec::new()

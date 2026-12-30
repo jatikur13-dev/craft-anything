@@ -43,6 +43,64 @@ pub mod activity;
 mod baseline;
 mod brief;
 mod check;
+mod coordination;
+/// Export the accepted game study without launching another agent.
+pub fn team_game_report(project: &std::path::Path) -> Result<serde_json::Value, ToolError> {
+    coordination::game_report(project).map_err(|e| ToolError::invalid(format!("Game study unavailable - {e}")))
+}
+/// Inspect an explicitly selected local game package without launching it.
+pub fn inspect_game_package(input: &std::path::Path, output: &std::path::Path, systems: bool, mechanics: bool) -> Result<serde_json::Value, ToolError> {
+    inspect_game_package_with_concepts(input, output, systems, mechanics, None)
+}
+/// Measure exact concepts in addition to the read-only inventory.
+pub fn inspect_game_package_with_concepts(
+    input: &std::path::Path,
+    output: &std::path::Path,
+    systems: bool,
+    mechanics: bool,
+    concepts: Option<&std::path::Path>,
+) -> Result<serde_json::Value, ToolError> {
+    coordination::inspect_game(input, output, &craft_anything_engine::Settings::load(), systems || mechanics, mechanics, concepts)
+        .map_err(|e| ToolError::invalid(format!("Game inspection failed - {e}")))
+}
+
+/// Walk the saved game inventory without running the target or contacting an agent.
+pub fn walk_game(input: &std::path::Path, output: &std::path::Path, limit: u32, status: bool) -> Result<serde_json::Value, ToolError> {
+    coordination::walk::run(input, output, &craft_anything_engine::Settings::load(), limit, status)
+        .map_err(|e| ToolError::invalid(format!("Game walk failed - {e}")))
+}
+
+/// Explain saved measurements locally. A lookup never starts a provider or Ghidra.
+pub fn game_meaning(
+    folder: &std::path::Path,
+    limit: u32,
+    lookup: Option<u32>,
+    language: Option<&str>,
+    data_flow: bool,
+) -> Result<serde_json::Value, ToolError> {
+    coordination::walk::meaning::run(folder, &craft_anything_engine::Settings::load(), limit, lookup, language, data_flow)
+        .map_err(|e| ToolError::invalid(format!("Game meaning failed - {e}")))
+}
+
+/// Read-only team metadata for headless bridges. Never opens the agent accounts.
+pub fn team_skill_status(project: &std::path::Path) -> Result<serde_json::Value, ToolError> {
+    coordination::status(project).map_err(|e| ToolError::invalid(format!("Team skills unavailable - {e}")))
+}
+
+/// Prepare the optional game evidence on a worker before starting the team's first order.
+pub fn stage_game_reference(ws: &Workspace, input: &std::path::Path) -> Result<(), ToolError> {
+    if ws.manifest.app_in_root {
+        return Err(ToolError::invalid("A team needs a project with its own app/ folder."));
+    }
+    coordination::reference::stage(&ws.root, input).map_err(|e| ToolError::invalid(format!("Game reference err - {e}")))
+}
+/// Timeline study of explicitly selected clips in a new, dedicated workspace.
+pub fn stage_game_study(ws: &Workspace, input: &std::path::Path, clips: &[std::path::PathBuf]) -> Result<(), ToolError> {
+    if ws.manifest.app_in_root {
+        return Err(ToolError::invalid("Choose a project with a dedicated app folder."));
+    }
+    coordination::reference::stage_with_clips(&ws.root, input, clips).map_err(|e| ToolError::invalid(format!("Game study failed - {e}")))
+}
 pub mod feed;
 mod kept_check;
 pub mod kinds;
@@ -139,6 +197,17 @@ impl std::fmt::Debug for Wake {
 pub struct RunOptions {
     /// The agent backend by name; `None` picks the Builder role, else the first agent app.
     pub backend: Option<String>,
+    /// A local Claude Code profile for planning and review, independent of the builder.
+    pub team_lead: Option<String>,
+    /// Pause on a reported checkpoint (for a controlled handoff).
+    pub pause_at_checkpoint: bool,
+    /// Let the selected local Codex builder serve as the backup coordinator in a separate turn.
+    pub standby_codex: bool,
+    /// Pause after a decoder report without dispatching a planning turn.
+    pub pause_after_decode: bool,
+    pub pause_after_analysis: bool,
+    /// Explicit opt-in. Some(true) also requests interaction evidence for a game.
+    pub team_game: Option<bool>,
     /// A follow-up request on an existing build (skips Study).
     pub message: Option<String>,
     /// How the person's message is shown in the project's feed (it can differ from `message`,
@@ -179,6 +248,12 @@ impl Default for RunOptions {
     fn default() -> Self {
         RunOptions {
             backend: None,
+            team_game: None,
+            team_lead: None,
+            pause_at_checkpoint: false,
+            standby_codex: false,
+            pause_after_decode: false,
+            pause_after_analysis: false,
             message: None,
             shown: None,
             shown_pictures: Vec::new(),
@@ -369,6 +444,19 @@ impl RebuildRun {
         // now, not the one when it was queued; a tool holds the session while it starts a run, so it
         // passes the mode instead, and the saved settings are the last fallback.
         let run_deep = run_deep_mode(hub, &opts);
+        if opts.team_game.is_none() && ws.root.join(".craft-team/mode.txt").is_file() {
+            return Err(ToolError::invalid("This project has an agent team. Reconnect it in Settings → AI or pass --team to resume it."));
+        }
+        let team_lead = if opts.team_game.is_some() {
+            coordination::validate(&entry.config, &ws)?;
+            if opts.standby_codex && entry.config.model != "codex" {
+                return Err(ToolError::invalid("Select Codex as builder for Codex standby."));
+            }
+            let lead = coordination::lead_for(&cfg, opts.team_lead.as_deref())?;
+            Some(lead.clone())
+        } else {
+            None
+        };
         let clean_room = !run_deep;
         // A study is only carried on in the mode it was made in. A session kept in the other mode
         // may have read inside the original, and its capture must not be handed to this run.
@@ -419,7 +507,7 @@ impl RebuildRun {
         // study; the run only uses it in Deep mode on a game (see Worker::extract).
         let fresh = opts.message.is_none() || !capture_in_mode(&ws, run_deep);
         let extractor = match extractor_entry {
-            Some(e) if fresh && e.config.kind != BackendKind::AgentCli && !clean_room => {
+            Some(e) if opts.team_game.is_none() && fresh && e.config.kind != BackendKind::AgentCli && !clean_room => {
                 crate::fsio::present(std::fs::remove_file(ws.root.join(EXTRACT_TRANSCRIPT)), "Removing the extract transcript file");
                 // Held against the same limit, by the builder's gate or one of its own.
                 let held = gate.clone().or_else(|| spending::key_billed(&e.config).then(|| ledger::SpendGate::new(&ws.root)));
@@ -466,6 +554,11 @@ impl RebuildRun {
             keys: hub.keys.clone(),
             kept_checks: Mutex::default(),
             long_step: Default::default(),
+            reply_language: hub
+                .engine
+                .try_session()
+                .map(|s| s.settings.language.clone())
+                .unwrap_or_else(|| craft_anything_engine::Settings::load_from(&hub.settings_path()).language),
             spend: Default::default(),
             gate,
         };
@@ -481,7 +574,7 @@ impl RebuildRun {
                 let _here = self_check::BuildingHere::new(&ws.root);
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     ctx.load_asset_keys(&key_store);
-                    ctx.run(&mut ws, entry, api, extractor, kept_without_api, &opts)
+                    ctx.run(&mut ws, (entry, team_lead), api, extractor, kept_without_api, &opts)
                 }));
                 let (ok, message, paused) = run_outcome(result, &mut ws);
                 ctx.record_usage(None, &[]);
@@ -711,6 +804,8 @@ struct Worker {
     kept_checks: Mutex<kept_check::KeptChecks>,
     /// When a builder step that is still running is named in the feed (#2429).
     long_step: long_step::LongStepLimits,
+    /// Builder sends must not block on a session held by an active tool.
+    reply_language: String,
     /// What the spending limit needs to know beside usage.json (#399).
     spend: spending::SpendWatch,
     /// The hold on the spending limit our own API loops take request by request (R5.3), for a
@@ -1113,12 +1208,13 @@ impl Worker {
     fn run(
         &mut self,
         ws: &mut Workspace,
-        entry: crate::BackendEntry,
+        agents: (crate::BackendEntry, Option<crate::BackendEntry>),
         api: Option<crate::agent::ApiConversation>,
         extractor: Option<(String, crate::agent::ApiConversation, Option<Arc<ledger::SpendGate>>)>,
         kept_without_api: KeptHistory,
         opts: &RunOptions,
     ) -> Result<String, ToolError> {
+        let (entry, team_lead) = agents;
         // The person asked for a new conversation (#2436), read once: another process may ask
         // while the run gets ready, after an API builder's transcript was already taken up.
         let mut fresh_asked = ws.manifest.fresh_conversation;
@@ -1175,6 +1271,16 @@ impl Worker {
                         .with_remediation(adapter.sign_in_fix().unwrap_or_default()));
                 }
                 agent_billing = status.and_then(|s| s.billing);
+            }
+        }
+        if let Some(lead) = &team_lead {
+            coordination::verify_accounts(agent_billing)?;
+            if lead.config.name != entry.config.name {
+                let program = crate::cli_agents::program_of(&lead.config, &lead.options)?;
+                let status = opts.adapters.for_backend(&lead.config.model, &lead.options).sign_in(&program);
+                if !status.is_some_and(|s| s.signed_in && s.billing == Some(crate::Billing::Subscription)) {
+                    return Err(ToolError::invalid("Check the Claude Code lead's subscription sign-in in Settings → AI."));
+                }
             }
         }
         self.attach(ws)?;
@@ -1270,9 +1376,9 @@ impl Worker {
         }
         // A session from the other mode is not resumed (it may have read the original there),
         // so the builder needs the brief as if it had none.
-        let resumed = spec.resume.is_some();
+        let resumed = opts.team_game.is_none() && spec.resume.is_some();
         // A coding agent on this computer whose session the project keeps a copy of (#451).
-        let keeper = (!api_loop && !remote).then(|| opts.adapters.for_backend(&entry.config.model, &entry.options));
+        let keeper = (opts.team_game.is_none() && !api_loop && !remote).then(|| opts.adapters.for_backend(&entry.config.model, &entry.options));
         if resumed && let Some(a) = &keeper {
             self.restore_session(ws, a.as_ref());
         }
@@ -1378,6 +1484,7 @@ impl Worker {
                 }
                 let doing = match (round, carrying_on) {
                     _ if start_fresh && fresh_asked => FRESH_CONVERSATION_STEP,
+                    (0, _) if opts.team_game.is_some() && ws.root.join(".craft-team/mode.txt").is_file() => "Continuing from the saved team plan…",
                     (0, false) => "Building the first version…",
                     (0, true) => "Carrying on with the build…",
                     _ => "Improving the build…",
@@ -1388,7 +1495,39 @@ impl Worker {
                     self.own_tests_unchecked(&ws.root)?;
                 }
                 let language_files = stacks::language_files(&ws.app_dir());
-                let reply = self.builder_turn(ws, agent.as_mut(), &prompt, deep, fresh.take(), &mut fingerprints);
+                let reply = if let (Some(game), Some(lead)) = (opts.team_game, team_lead.as_ref()) {
+                    let (feed, tx, wake, stop) = (self.feed.clone(), self.tx.clone(), self.wake.clone(), self.stop.clone());
+                    let team = coordination::Team {
+                        root: ws.root.join(".craft-team"),
+                        stack: ws.manifest.stack.clone(),
+                        goal: ws.manifest.request.clone(),
+                        game,
+                        deep,
+                        pause_at_checkpoint: opts.pause_at_checkpoint,
+                        standby_codex: opts.standby_codex,
+                        pause_after_decode: opts.pause_after_decode,
+                        pause_after_analysis: opts.pause_after_analysis,
+                    };
+                    team.run(
+                        &entry.config,
+                        &prompt,
+                        &stop,
+                        |text| emit_event(&feed, &tx, &wake, RunEvent::Agent(AgentEvent::Status { text })),
+                        |use_builder_profile, order| {
+                            let member = if use_builder_profile { &entry } else { lead };
+                            let mut spec = self.agent_spec(ws, member, opts)?;
+                            spec.resume = None;
+                            let mut turn = crate::cli_agents::builder_conversation(spec, self.approver(ws));
+                            let result = self.converse(ws, turn.as_mut(), order);
+                            let failure = turn.last_failure();
+                            turn.stop();
+                            coordination::outcome(result, failure, opts.standby_codex && !use_builder_profile)
+                        },
+                    )
+                    .inspect(|text| self.emit(RunEvent::Agent(AgentEvent::TextDelta { text: text.clone() })))
+                } else {
+                    self.builder_turn(ws, agent.as_mut(), &prompt, deep, fresh.take(), &mut fingerprints)
+                };
                 // The new conversation the person asked for has had its turn, or has started (a
                 // paused or failed turn whose new session or transcript is saved): later runs
                 // continue it. A turn that failed before anything started leaves the request for
@@ -2202,10 +2341,14 @@ impl Worker {
     ) -> Result<String, ToolError> {
         // Until its report says what it cost, a try's cost isn't known.
         self.spend.last_try_cost_unknown = true;
+        if let Some(session) = self.engine.try_session() {
+            self.reply_language.clone_from(&session.settings.language);
+        }
+        let text = crate::reply_prompt(text, &self.reply_language);
         if retry {
-            agent.retry(text);
+            agent.retry(&text);
         } else {
-            agent.send(text);
+            agent.send(&text);
         }
         let mut reply = String::new();
         let mut failed = None;

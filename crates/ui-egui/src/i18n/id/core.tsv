@@ -1,0 +1,513 @@
+# Bahasa Indonesia. User-facing language only.
+(1 picture attached)	(1 gambar dilampirkan)
+A Java program	Program Java
+A Windows program	Program Windows
+A folder	Folder
+A game	Game
+A game's files	Berkas game
+A script or web page	Skrip atau halaman web
+A simple snake game	Game ular sederhana
+A website	Situs web
+A website for my bakery	Situs web untuk toko roti saya
+AI	AI
+AI cost	Biaya AI
+AI cost (estimate)	Perkiraan biaya AI
+AI model file	Berkas model AI
+AI name	Nama AI
+AI use this session	Penggunaan AI sesi ini
+API key	Kunci API
+Add	Tambahkan
+Add a brain	Tambahkan AI
+Add a folder…	Tambahkan folder…
+Add another	Tambahkan lagi
+Add pictures	Tambahkan gambar
+Added	Ditambahkan
+Advanced	Lanjutan
+Agent	Agen
+Agent team	Tim agen
+Allow every time in this project	Selalu izinkan di proyek ini
+Allow for this project	Izinkan untuk proyek ini
+Allow once	Izinkan sekali
+Allowed for this project	Diizinkan untuk proyek ini
+Allowed once	Diizinkan sekali
+Allowed once.	Diizinkan sekali.
+An app	Aplikasi
+An app or a file	Aplikasi atau berkas
+An update is installing, so this build waits until it's done.	Pembuatan akan dimulai setelah pembaruan selesai dipasang.
+Annotate function	Beri catatan pada fungsi
+Answer	Jawab
+App	Aplikasi
+Apply	Terapkan
+Apply model options	Terapkan opsi model
+Ask a question	Ajukan pertanyaan
+Ask a question…	Ajukan pertanyaan…
+Ask about a build	Tanyakan hasil build
+Ask about the build	Tanyakan hasil build
+Ask about this game	Tanyakan game ini
+Ask another question	Ajukan pertanyaan lain
+Ask anything	Tanyakan apa saja
+Ask anything, e.g. "What does this program do?"	Tanyakan apa saja, misalnya "Apa fungsi program ini?"
+Ask each time	Tanyakan setiap kali
+Ask every time	Selalu tanya
+Ask first	Tanya dahulu
+Ask for a change	Minta perubahan
+Ask me	Tanya saya
+Ask the agent about this	Tanyakan hal ini kepada agen
+Ask the agent…	Tanya agen…
+Ask the builder	Tanya agen pembuat
+Ask the person	Tanyakan kepada pengguna
+Asset catalog	Katalog aset
+Attach pictures	Lampirkan gambar
+Auto mode	Mode otomatis
+Automatic	Otomatis
+Automatic skills	Pemilihan keahlian otomatis
+Back	Kembali
+Best guess	Dugaan terbaik
+Binary layout	Tata letak biner
+Blocked	Diblokir
+Bookmark	Penanda
+Bug report	Laporan masalah
+Build	Buat
+Build with	Buat dengan
+Build with this	Gunakan untuk membuat
+Build without it	Buat tanpanya
+Build workflow	Alur pembuatan
+Builder for a new run: {name}	Agen pembuat untuk sesi baru adalah {name}
+Building	Sedang membuat
+Builds	Build
+Builds at once	Build bersamaan
+Built by	Dibuat oleh
+Built by: {choice}	Dibuat oleh {choice}
+Built with	Dibuat dengan
+Call graph	Graf panggilan
+Call path	Jalur panggilan
+Cancel	Batal
+Cancel build	Batalkan pembuatan
+Change	Ubah
+Change a setting	Ubah pengaturan
+Change an AI's model	Ganti model AI
+Change it	Ubah
+Change…	Ubah…
+Chat AI	AI obrolan
+Check	Periksa
+Check an answer	Periksa jawaban
+Check my build	Periksa hasil build saya
+Check quietly	Periksa di latar belakang
+Check the build	Periksa hasil build
+Check the setup	Periksa pengaturan
+Checking	Memeriksa
+Choose a file	Pilih berkas
+Choose a folder…	Pilih folder…
+Choose an AI's job	Pilih tugas AI
+Choose another	Pilih yang lain
+Choose…	Pilih…
+Claude Code plans and reviews. Select a builder with Build with this or Built by. Each uses its own local profile. Progress is saved with the project.	Claude Code menyusun rencana dan meninjau hasil. Pilih agen pembuat melalui Gunakan untuk membuat atau Dibuat oleh. Setiap agen memakai profil lokalnya sendiri. Kemajuan disimpan bersama proyek.
+Clean room	Ruang bersih
+Clean room / Deep	Ruang bersih / Mendalam
+Clean room on	Ruang bersih aktif
+Clean room or Deep	Ruang bersih atau Mendalam
+Close	Tutup
+Close it	Tutup
+Codex coordinator standby	Codex sebagai koordinator cadangan
+Coding agent app	Aplikasi agen pemrograman
+Compare two runs	Bandingkan dua sesi
+Connect	Hubungkan
+Connect agent apps	Hubungkan aplikasi agen
+Context window	Kapasitas konteks
+Continue	Lanjutkan
+Continue building	Lanjutkan pembuatan
+Contradicted	Terbantahkan
+Coordinator	Koordinator
+Copy the command	Salin perintah
+Copy the evidence id	Salin ID bukti
+Coverage unknown	Cakupan belum diketahui
+Craft matches approved skills to the task, engine and references. See each assignment in the activity feed.	Craft memilih keahlian yang disetujui sesuai tugas, mesin, dan referensi. Lihat pembagian tugas di riwayat aktivitas.
+Create the project	Buat proyek
+Cross-references	Rujukan silang
+Cursor function	Fungsi di posisi kursor
+Custom	Khusus
+Decide yourself	Tentukan sendiri
+Decoder uses binary evidence. Gameplay analysis uses video and replay data. The builder receives engine guidance. Review checks UI and game feedback.	Dekoder memeriksa data biner. Analisis permainan memakai video dan rekaman permainan. Agen pembuat mendapat panduan mesin. Peninjau memeriksa antarmuka dan respons game.
+Decompile	Dekompilasi
+Decompile many	Dekompilasi beberapa fungsi
+Deep	Mendalam
+Deep mode on	Mode mendalam aktif
+Default	Bawaan
+Delete a project	Hapus proyek
+Delete it	Hapus
+Delete the project	Hapus proyek
+Delete {name}?	Hapus {name}?
+Delete…	Hapus…
+Details	Rincian
+Detect	Deteksi
+Disassembly	Disasembling
+Disconnect agent apps	Putuskan koneksi aplikasi agen
+Dismiss	Tutup
+Do you have permission?	Apakah Anda memiliki izin?
+Do you want to continue?	Apakah Anda ingin melanjutkan?
+Does it talk to the internet?	Apakah aplikasi ini terhubung ke internet?
+Does it track me?	Apakah aplikasi ini melacak saya?
+Don't allow	Jangan izinkan
+Done	Selesai
+Download	Unduh
+Drop to attach	Lepaskan untuk melampirkan
+Drop to open it	Lepaskan untuk membuka
+Duplicate	Duplikat
+Duplicate a project	Gandakan proyek
+Enable local Claude Code in Settings → AI and select a local Codex or Claude Code builder.	Aktifkan Claude Code lokal di Pengaturan → AI, lalu pilih Codex atau Claude Code lokal sebagai agen pembuat.
+Engines	Mesin
+Engines and settings	Mesin dan pengaturan
+Essentials	Dasar
+Evidence	Bukti
+Evidence ledger	Catatan bukti
+Evidence so far	Bukti sejauh ini
+Explain a function	Jelaskan fungsi
+Explain like I'm new	Jelaskan untuk pemula
+Export a report	Ekspor laporan
+Export evidence	Ekspor bukti
+Export report	Ekspor laporan
+Extract an archive	Ekstrak arsip
+Extract with this	Ekstrak dengan ini
+Extracts	Hasil ekstraksi
+Filter	Saring
+Filter by name	Saring berdasarkan nama
+Filter the files	Saring berkas
+Filter…	Saring…
+Find a call path	Cari jalur panggilan
+Find a game's files	Cari berkas game
+Finish	Selesai
+Fold the sidebar	Ciutkan bilah samping
+Forget the key	Lupakan kunci
+Full path to a video or a folder with game evidence and assets	Lokasi lengkap video atau folder berisi bukti dan aset game
+Function address	Alamat fungsi
+Function assembly	Instruksi rakitan fungsi
+Function dossier	Rincian fungsi
+Function info	Informasi fungsi
+Function references	Rujukan fungsi
+Functions	Fungsi
+Game assets	Aset game
+Game engines	Mesin game
+Game files	Berkas game
+Game reference	Referensi game
+Game reference (optional)	Referensi game (opsional)
+General	Umum
+Generate a 3D model	Buat model 3D
+Generate a picture	Buat gambar
+Generate custom pictures and models	Buat gambar dan model khusus
+Generated assets	Aset yang dihasilkan
+Get Ghidra	Unduh Ghidra
+Get it	Unduh
+Getting Ghidra	Mengunduh Ghidra
+Ghidra folder	Folder Ghidra
+Ghidra is ready	Ghidra siap
+Go back	Kembali
+Go home	Kembali ke beranda
+Go to the project	Buka proyek
+Good enough	Sudah cukup
+Got it	Mengerti
+Graph	Graf
+Hide pinned builds	Sembunyikan hasil tersemat
+Hide the answer	Sembunyikan jawaban
+Hide the console	Sembunyikan konsol
+High	Tinggi
+Home	Beranda
+How closely may Craft Anything look at it?	Seberapa dalam Craft Anything boleh memeriksanya?
+How do I open an app?	Bagaimana cara membuka aplikasi?
+How do the window and the page talk to each other?	Bagaimana jendela dan halaman ini saling berkomunikasi?
+How is this app built?	Bagaimana aplikasi ini dibuat?
+How is this app put together?	Bagaimana bagian aplikasi ini saling terhubung?
+How should the builder use them?	Bagaimana agen pembuat harus menggunakannya?
+I don't know	Saya tidak tahu
+I have Ghidra	Saya sudah punya Ghidra
+I have permission	Saya punya izin
+I'm new to this	Saya masih pemula
+Import evidence	Impor bukti
+Imports / Exports	Impor dan ekspor
+In use	Sedang digunakan
+Inspect data	Periksa data
+Inspect instruction	Periksa instruksi
+Inspector	Pemeriksa
+Install an engine	Pasang mesin
+Installed	Terpasang
+Interrupted	Terhenti
+Investigating	Sedang menyelidiki
+Investigation so far	Hasil penyelidikan sementara
+Is anything in here a program?	Apakah ada program di sini?
+Is anything sensitive saved in plain text?	Apakah ada data sensitif yang disimpan sebagai teks biasa?
+Is it safe to look inside programs?	Apakah aman memeriksa isi program?
+Is it safe to run?	Apakah aman dijalankan?
+Is there any readable text inside?	Apakah ada teks yang bisa dibaca di dalamnya?
+Is this file safe to open?	Apakah berkas ini aman dibuka?
+It ran and finished.	Proses berjalan dan selesai.
+It's done	Sudah selesai
+Jobs	Pekerjaan
+Just ask	Tanya saja
+Just look inside	Lihat isinya saja
+Keep going	Lanjutkan
+Keep it	Pertahankan
+Key saved	Kunci tersimpan
+Language	Bahasa
+Later	Nanti
+List engines	Daftar mesin
+List functions	Daftar fungsi
+List project files	Daftar berkas proyek
+List projects	Daftar proyek
+List strings	Daftar teks
+Load a picture	Muat gambar
+Load a screenshot	Muat tangkapan layar
+Load model options	Muat opsi model
+Loading…	Memuat…
+Log	Log
+Look again	Cari lagi
+Look at a game	Periksa game
+Look at a website	Periksa situs web
+Look at the game	Periksa game ini
+Look for game engines	Cari mesin game
+Looked at everything	Semua sudah diperiksa
+Looked at part of it	Sebagian sudah diperiksa
+Low	Rendah
+Make my own version	Buat versi saya sendiri
+May I run "{title}"?	Bolehkah saya menjalankan "{title}"?
+May I {action}?	Bolehkah saya {action}?
+Medium	Sedang
+Memory for Ghidra	Memori untuk Ghidra
+Mode	Mode
+Model	Model
+Model default	Bawaan model
+Model options	Opsi model
+Modules	Modul
+More detail	Lebih terperinci
+Name (optional)	Nama (opsional)
+Needs you	Menunggu Anda
+New	Baru
+New project	Proyek baru
+New project workflow	Alur kerja proyek baru
+New projects go in	Lokasi proyek baru
+Next	Berikutnya
+No	Tidak
+No AI for now	Tanpa AI dulu
+No builder available for a new run.	Belum ada agen pembuat untuk sesi baru.
+No coding agent was found on this computer yet.	Belum ditemukan agen pemrograman di komputer ini.
+No evidence yet	Belum ada bukti
+No game files here	Tidak ada berkas game di sini
+No matches	Tidak ada yang cocok
+No open questions	Semua pertanyaan sudah dijawab
+No result yet	Belum ada hasil
+No thanks	Tidak, terima kasih
+No, thanks	Tidak, terima kasih
+None	Tidak ada
+Not allowed	Tidak diizinkan
+Not allowed.	Tidak diizinkan.
+Not available yet	Belum tersedia
+Not installed	Belum terpasang
+Not now	Nanti saja
+Nothing found	Tidak ditemukan
+Nothing open	Tidak ada yang dibuka
+Nothing selected	Tidak ada yang dipilih
+Nothing to show	Tidak ada yang ditampilkan
+Off	Nonaktif
+On	Aktif
+Open	Buka
+Open a file…	Buka berkas…
+Open a folder…	Buka folder…
+Open a pinned build	Buka hasil tersemat
+Open a website	Buka situs web
+Open an app or file	Buka aplikasi atau berkas
+Open another target	Buka target lain
+Open folder	Buka folder
+Open in the workbench	Buka di ruang kerja
+Open it	Buka
+Open log	Buka log
+Open questions	Pertanyaan yang belum dijawab
+Open something	Buka sesuatu
+Open the app	Buka aplikasi
+Open the folder	Buka folder
+Open the website	Buka situs web
+OpenCode default	Bawaan OpenCode
+OpenCode model	Model OpenCode
+Opened {name}	Membuka {name}
+Open…	Buka…
+Or type your answer…	Atau ketik jawaban Anda…
+Other	Lainnya
+Overview	Gambaran umum
+Paste pictures	Tempel gambar
+Path	Lokasi
+Pause	Jeda
+Pause to change profiles. Continue picks up the saved plan and progress.	Jeda untuk mengganti profil. Pilih Lanjutkan untuk meneruskan rencana dan kemajuan yang tersimpan.
+Paused	Dijeda
+Paused.	Dijeda.
+Pausing…	Menjeda…
+Pick a game's folder	Pilih folder game
+Pick another folder…	Pilih folder lain…
+Pick another game	Pilih game lain
+Picture model	Model gambar
+Pictures	Gambar
+Pin a build	Sematkan hasil build
+Pin it	Sematkan
+Pin this build	Sematkan hasil ini
+Pinned	Tersemat
+Pinned builds	Hasil tersemat
+Plan	Rencana
+Play the game	Mainkan game
+Plugins	Pengaya
+Previous	Sebelumnya
+Progress	Kemajuan
+Project builder	Agen pembuat proyek
+Project coordinator	Koordinator proyek
+Project details	Detail proyek
+Project name	Nama proyek
+Projects	Proyek
+Projects and builds	Proyek dan hasil build
+Purpose	Tujuan
+Question	Pertanyaan
+Raw machine code	Kode mesin mentah
+Read a game's files	Baca berkas game
+Read a project file	Baca berkas proyek
+Read bytes	Baca bita
+Read the journal	Baca jurnal
+Read the project	Baca proyek
+Ready	Siap
+Reasoning	Penalaran
+Rebuild status	Status pembangunan ulang
+Recommended	Disarankan
+Reconnect saved team	Hubungkan kembali tim tersimpan
+Record a finding	Catat temuan
+Record a hypothesis	Catat hipotesis
+Reload	Muat ulang
+Reload models	Muat ulang model
+Remember permission	Ingat izin
+Remote program	Program jarak jauh
+Remove	Hapus
+Remove an AI	Hapus AI
+Remove bookmark	Hapus penanda
+Restart	Mulai ulang
+Resume	Lanjutkan
+Review	Tinjau
+Run	Jalankan
+Safety	Keamanan
+Save	Simpan
+Save a report	Simpan laporan
+Save settings	Simpan pengaturan
+Save the key	Simpan kunci
+Save the report	Simpan laporan
+Saved	Tersimpan
+Saved in	Disimpan di
+Say what you want	Jelaskan yang Anda inginkan
+Screenshot	Tangkapan layar
+Search for bytes	Cari bita
+Search functions	Cari fungsi
+Search strings	Cari teks
+Sections	Bagian
+Selected	Dipilih
+Send	Kirim
+Send (Enter)	Kirim (Enter)
+Send a message	Kirim pesan
+Send now	Kirim sekarang
+Sending your answer…	Mengirim jawaban Anda…
+Server address	Alamat server
+Session status	Status sesi
+Set an AI's folder	Atur folder AI
+Set an AI's program	Atur program AI
+Set model options	Atur opsi model
+Set up a brain…	Siapkan AI…
+Set up a builder	Siapkan agen pembuat
+Set up the team lead in Settings → AI.	Atur koordinator tim di Pengaturan → AI.
+Settings	Pengaturan
+Show fewer	Tampilkan lebih sedikit
+Show folder	Tampilkan folder
+Show me everything	Tampilkan semuanya
+Show me the proof	Tunjukkan buktinya
+Show model options	Tampilkan opsi model
+Show pinned builds	Tampilkan hasil tersemat
+Show settings	Tampilkan pengaturan
+Show the answer	Tampilkan jawaban
+Show the console	Tampilkan konsol
+Show the folder	Tampilkan folder
+Show the sidebar	Tampilkan bilah samping
+Show the welcome again	Tampilkan lagi halaman selamat datang
+Show {n} more	Tampilkan {n} lagi
+Simple	Sederhana
+Single builder	Satu agen pembuat
+Size	Ukuran
+Skip setup	Lewati pengaturan
+Source	Sumber
+Start	Mulai
+Start a new builder conversation	Mulai obrolan baru dengan agen pembuat
+Start a rebuild	Mulai membangun ulang
+Start building	Mulai membuat
+Start from them	Mulai dari sini
+Start it	Mulai
+Start over	Ulangi dari awal
+Starting…	Memulai…
+Stop	Hentikan
+Stop a rebuild	Hentikan pembangunan ulang
+Stop generated assets	Hentikan pembuatan aset
+Strings	Teks
+Study	Pelajari
+Studying	Sedang mempelajari
+Summarise what changed	Rangkum perubahan
+Switch target	Ganti target
+Switching builders keeps the project’s skill versions, decisions, lessons and unfinished task.	Saat berganti agen pembuat, proyek tetap menyimpan versi keahlian, keputusan, pelajaran, dan tugas yang belum selesai.
+System	Sistem
+Take back a note	Tarik catatan
+Target	Target
+Targets	Target
+The app's own sign-in	Akun dari aplikasi itu sendiri
+The builder takes what it needs itself.	Agen pembuat mengambil sendiri yang dibutuhkan.
+The builder's next turn starts a new conversation.	Pada giliran berikutnya agen pembuat akan memulai obrolan baru.
+The code	Kode
+The raw result	Hasil mentah
+Theme	Tema
+Thinking depth	Kedalaman penalaran
+This can't be undone.	Tindakan ini tidak dapat dibatalkan.
+This folder already has a Craft project. Open that project to continue it or select a new folder for a team.	Folder ini sudah berisi proyek Craft. Buka proyek tersebut untuk melanjutkan atau pilih folder baru untuk tim.
+This is outside what the builder may do on its own. Nothing happens until you say so.	Tindakan ini memerlukan izin Anda. Agen pembuat akan menunggu persetujuan sebelum melanjutkan.
+Time spent	Waktu terpakai
+Trace a UI action	Telusuri tindakan antarmuka
+Trace a feature	Telusuri fitur
+Try again	Coba lagi
+Try asking	Coba tanyakan
+Turn off	Nonaktifkan
+Turn off an AI	Nonaktifkan AI
+Turn on	Aktifkan
+Turn on Deep mode	Aktifkan mode mendalam
+Turn on an AI	Aktifkan AI
+Type your question after /btw.	Ketik pertanyaan setelah /btw.
+Unknown	Belum diketahui
+Unknowns	Hal yang belum diketahui
+Update a finding	Perbarui temuan
+Update a hypothesis	Perbarui hipotesis
+Update the checklist	Perbarui daftar periksa
+Update the plan	Perbarui rencana
+Use	Gunakan
+Use an API key…	Gunakan kunci API…
+Use as a goal	Jadikan tujuan
+Use for chat	Gunakan untuk obrolan
+Use this	Gunakan ini
+Value flow	Aliran nilai
+Version	Versi
+Waiting	Menunggu
+Waiting for your answer	Menunggu jawaban Anda
+Welcome	Selamat datang
+What do you want to build?	Apa yang ingin Anda buat?
+What do you want to change?	Apa yang ingin Anda ubah?
+What do you want to make?	Apa yang ingin Anda buat?
+What does this program do?	Apa fungsi program ini?
+What next?	Apa langkah selanjutnya?
+What would you like to change?	Apa yang ingin Anda ubah?
+What would you like to do?	Apa yang ingin Anda lakukan?
+What would you like to make?	Apa yang ingin Anda buat?
+Whatever Settings → AI builds with.	Ikuti pilihan agen pembuat di Pengaturan → AI.
+Where is your project?	Di mana proyek Anda?
+Which one?	Yang mana?
+Which option do you prefer?	Pilihan mana yang Anda inginkan?
+With a Codex builder, a separate Codex session can take over if Claude reaches its usage or context limit. Uses the same Codex subscription as the builder.	Jika agen pembuatnya Codex, sesi Codex terpisah dapat mengambil alih saat Claude mencapai batas penggunaan atau konteks. Keduanya memakai langganan Codex yang sama.
+Work on my project	Kerjakan proyek saya
+Would you like to continue?	Apakah Anda ingin melanjutkan?
+Write the handoff	Tulis catatan serah terima
+Yes	Ya
+Yes, continue	Ya, lanjutkan
+You answered: {a}	Jawaban Anda adalah {a}
+Your answer	Jawaban Anda
+Your selected agents can read sampled frames, notes and local assets. Paid generation is off.	Agen yang dipilih bisa membaca cuplikan video, catatan, dan aset lokal. Pembuatan aset berbayar dinonaktifkan.
+found on this computer; set up when you start	ditemukan di komputer ini dan akan disiapkan saat mulai

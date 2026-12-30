@@ -110,7 +110,7 @@ impl CraftApp {
     /// Agent apps found on this computer that aren't set up yet (they need no key). A host from
     /// `~/.ssh/config` is added in Settings → AI first, where it's checked; it isn't set up from
     /// this picker.
-    fn found_agents(&self) -> impl Iterator<Item = &BackendConfig> {
+    pub(crate) fn found_agents(&self) -> impl Iterator<Item = &BackendConfig> {
         self.detected
             .iter()
             .flatten()
@@ -118,6 +118,33 @@ impl CraftApp {
             .filter(|d| d.suggestion.ssh_host.as_deref().is_none_or(|h| h.trim().is_empty()))
             .map(|d| &d.suggestion)
             .filter(|s| !craft_anything_ai::is_on(&self.backends, &s.name))
+    }
+
+    /// Both team roles use the same local agents. Discovery must not silently turn on a
+    /// disabled profile or replace a different account that happens to have the same name.
+    fn team_agents(&self) -> impl Iterator<Item = &BackendConfig> {
+        let new = self.found_agents().filter(|b| !self.backends.iter().any(|saved| saved.name == b.name));
+        self.backends.iter().filter(|b| b.enabled).chain(new).filter(|b| {
+            b.kind == BackendKind::AgentCli && b.ssh_host.as_deref().is_none_or(|h| h.trim().is_empty()) && matches!(b.model.as_str(), "codex" | "claude-code")
+        })
+    }
+
+    pub(crate) fn lead_choices(&self) -> Vec<String> {
+        self.team_agents().filter(|b| b.model == "claude-code").map(|b| b.name.clone()).collect()
+    }
+
+    pub(crate) fn team_choices(&self) -> Vec<String> {
+        if !self.team_agents().any(|b| b.model == "claude-code") {
+            return Vec::new();
+        }
+        self.team_agents().map(|b| b.name.clone()).collect()
+    }
+
+    /// Only Start or Continue may save a discovered coordinator. Never fall back from
+    /// an explicitly chosen profile to a different account or the default builder.
+    pub(crate) fn prepare_team_lead(&mut self, wanted: Option<&str>) -> Option<String> {
+        let lead = self.team_agents().find(|b| b.model == "claude-code" && wanted.is_none_or(|name| name == b.name))?.name.clone();
+        self.builder_backend(Some(&lead)).filter(|name| *name == lead)
     }
 
     /// Every AI that can build: the ones set up and on, then agent apps found here.
@@ -401,6 +428,18 @@ fn forget_agent_sign_in(app: &mut CraftApp, name: &str) {
     }
 }
 
+pub(crate) fn team_picker(ui: &mut Ui, id: &'static str, route: &mut crate::state::TeamRoute) {
+    use crate::state::TeamRoute;
+    let menu = widgets::dropdown(id).selected_text(tr(route.label())).show_ui(ui, |ui| {
+        for option in [TeamRoute::Solo, TeamRoute::Craft] {
+            if widgets::menu_item(ui, *route == option, tr(option.label())).clicked() {
+                *route = option;
+            }
+        }
+    });
+    widgets::named(menu.response, "Build workflow");
+}
+
 /// "Built by" on Make: the AI that builds this project. Automatic follows Settings → AI; picking
 /// one is remembered by the project (its later changes are built by it too). With nothing that
 /// can build, a warning and the way to set one up instead.
@@ -425,19 +464,56 @@ pub fn built_by(app: &mut CraftApp, ui: &mut Ui) {
     let automatic = trf("Automatic ({name})", &[("name", &default)]);
     let shown = app.state.make.ai.clone().unwrap_or_else(|| automatic.clone());
     ui.label(RichText::new(tr("Built by")).size(theme::BODY).color(t.text_dim));
+    // Read before the drop-down is shown, so a request from assistive technology opens or closes
+    // it in this frame. Expand and Collapse set the open state rather than toggle it: egui's own
+    // toggle runs on Click only, so the two cannot cancel out, and a request seen again in a second
+    // pass of the frame leaves the same state.
+    // The drop-down's id is the one `ComboBox::from_id_salt` gives: it hashes the salt as an `IdSalt`,
+    // which differs from hashing the bare string, so the id must be made the same way.
+    let combo_id = ui.make_persistent_id(egui::IdSalt::new("built-by"));
+    let popup_id = combo_id.with("popup");
+    if ui.input(|i| i.has_accesskit_action_request(combo_id, egui::accesskit::Action::Expand)) {
+        egui::Popup::open_id(ui.ctx(), popup_id);
+    }
+    if ui.input(|i| i.has_accesskit_action_request(combo_id, egui::accesskit::Action::Collapse)) {
+        egui::Popup::close_id(ui.ctx(), popup_id);
+    }
+    let was_open = egui::ComboBox::is_open(ui.ctx(), combo_id);
     let mut pick = None;
-    let r = widgets::dropdown("built-by").selected_text(shown).width(220.0).show_ui(ui, |ui| {
-        if widgets::menu_item(ui, app.state.make.ai.is_none(), automatic).on_hover_text(tr("Whatever Settings → AI builds with.")).clicked() {
+    let r = widgets::dropdown("built-by").selected_text(shown.clone()).width(220.0).show_ui(ui, |ui| {
+        if widgets::list_option(ui, app.state.make.ai.is_none(), automatic).on_hover_text(tr("Whatever Settings → AI builds with.")).clicked() {
             pick = Some(None);
         }
         for c in &choices {
             let note = if c.found { format!("{} · {}", c.detail, tr("found on this computer; set up when you start")) } else { c.detail.clone() };
-            if widgets::menu_item(ui, app.state.make.ai.as_ref() == Some(&c.name), &c.name).on_hover_text(note).clicked() {
+            if widgets::list_option(ui, app.state.make.ai.as_ref() == Some(&c.name), &c.name).on_hover_text(note).clicked() {
                 pick = Some(Some(c.name.clone()));
             }
         }
     });
-    widgets::named(r.response, "Built by");
+    // A pick closes the list. egui closes a list only on a pointer click, but an assistive-technology
+    // or keyboard pick arrives as a click without a pointer press, so the list would stay open.
+    if pick.is_some() {
+        egui::Popup::close_id(ui.ctx(), r.response.id.with("popup"));
+    }
+    // A pick or Escape closes the list, and the focused row goes with it: hand focus back to the
+    // drop-down, so a keyboard user is not left with none. Nothing holding focus means the row went
+    // with the list; a click elsewhere holds focus on its own widget and is left alone.
+    let focus_lost = ui.memory(|m| m.focused().is_none());
+    if was_open && (pick.is_some() || focus_lost) && !egui::ComboBox::is_open(ui.ctx(), combo_id) {
+        r.response.request_focus();
+    }
+    // The name carries the choice, so a screen reader says who builds; the value is the same text.
+    let open = egui::ComboBox::is_open(ui.ctx(), r.response.id);
+    let name = trf("Built by: {choice}", &[("choice", &shown)]);
+    ui.ctx().accesskit_node_builder(r.response.id, |b| {
+        b.set_label(name);
+        b.set_expanded(open);
+        b.add_action(if open { egui::accesskit::Action::Collapse } else { egui::accesskit::Action::Expand });
+    });
+    if !app.state.make.mine && app.state.team_route != crate::state::TeamRoute::Solo {
+        ui.label(RichText::new(tr(app.state.team_route.label())).size(theme::CAPTION).color(t.text_dim));
+    }
     if let Some(p) = pick {
         app.state.make.ai = p;
     }
@@ -541,6 +617,53 @@ mod tests {
     use crate::demo;
     use craft_anything_ai::Detected;
     use craft_anything_engine::Mode;
+
+    fn local_agent(name: &str, model: &str) -> Detected {
+        Detected {
+            suggestion: BackendConfig { name: name.into(), kind: BackendKind::AgentCli, model: model.into(), base_url: None, ssh_host: None, enabled: true },
+            reason: String::new(),
+            needs_key: false,
+            reason_parts: None,
+        }
+    }
+
+    #[test]
+    fn a_discovered_local_claude_can_coordinate_without_a_saved_profile() {
+        let mut app = demo::app(demo::engine(Mode::Beginner, true));
+        app.backends.clear();
+        app.detected = Some(vec![local_agent("Codex", "codex"), local_agent("Claude Code", "claude-code")]);
+        assert_eq!(app.team_choices(), ["Codex", "Claude Code"]);
+        assert_eq!(app.lead_choices(), ["Claude Code"]);
+        assert!(app.hub.backends().is_empty(), "listing agents must not change settings");
+        assert_eq!(app.prepare_team_lead(None).as_deref(), Some("Claude Code"));
+        assert_eq!(app.prepare_team_lead(Some("Claude Code")).as_deref(), Some("Claude Code"));
+        let saved = app.hub.backends();
+        assert_eq!(saved.len(), 1, "continuing must reuse the same profile");
+        assert_eq!(saved[0].model, "claude-code");
+        assert_eq!(app.builder_backend(Some("Codex")).as_deref(), Some("Codex"));
+        app.detected = None;
+        assert_eq!(app.prepare_team_lead(Some("Claude Code")).as_deref(), Some("Claude Code"));
+        assert_eq!(app.hub.backends().len(), 2);
+    }
+
+    #[test]
+    fn a_team_never_substitutes_a_disabled_remote_or_missing_lead() {
+        let mut app = demo::app(demo::engine(Mode::Beginner, true));
+        let mut off = local_agent("Claude Code", "claude-code").suggestion;
+        off.enabled = false;
+        let mut remote = local_agent("Remote", "claude-code").suggestion;
+        remote.ssh_host = Some("another-host".into());
+        app.backends.extend([off, remote]);
+        app.detected = Some(vec![local_agent("Claude Code", "claude-code"), local_agent("Codex", "codex")]);
+        assert!(app.lead_choices().is_empty());
+        assert!(app.team_choices().is_empty());
+        app.detected.as_mut().unwrap().push(local_agent("Other account", "claude-code"));
+        for name in ["Claude Code", "Remote", "Removed", "Codex", "Claude"] {
+            assert!(app.prepare_team_lead(Some(name)).is_none(), "{name}");
+        }
+        assert!(app.hub.backends().is_empty());
+        assert_eq!(app.lead_choices(), ["Other account"]);
+    }
 
     #[test]
     fn an_ssh_host_is_added_in_settings_not_from_the_builder_picker() {

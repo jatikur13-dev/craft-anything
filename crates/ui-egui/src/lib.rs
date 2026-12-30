@@ -318,6 +318,7 @@ pub enum Done {
     },
     /// A new project's folder was made (see `CraftApp::start_make`).
     Created {
+        team: Option<(bool, Option<String>)>,
         ws: Box<craft_anything_engine::workspace::Workspace>,
         request: String,
         backend: String,
@@ -508,6 +509,11 @@ pub struct Prefs {
     /// What was typed on Make and not started yet.
     #[serde(default)]
     pub make: Option<state::MakeDraft>,
+    pub teams: std::collections::BTreeMap<PathBuf, (String, bool, Option<String>)>,
+    pub team_route: state::TeamRoute,
+    pub team_lead: Option<String>,
+    #[serde(default)]
+    pub standby_codex: bool,
     /// What was typed in each project's box and not sent yet, by project folder.
     #[serde(default)]
     pub unsent: std::collections::BTreeMap<PathBuf, String>,
@@ -988,6 +994,10 @@ impl CraftApp {
     pub fn load_prefs(&mut self, storage: Option<&dyn eframe::Storage>) {
         let Some(text) = storage.and_then(|s| s.get_string(PREFS_KEY)) else { return };
         let Ok(p) = serde_json::from_str::<Prefs>(&text) else { return };
+        self.state.team_route = p.team_route;
+        self.state.teams = p.teams;
+        self.state.team_lead = p.team_lead;
+        self.state.standby_codex = p.standby_codex;
         self.state.purpose = p.purpose;
         self.state.backend = p.backend;
         if let Some(v) = p.explain_new {
@@ -1027,6 +1037,10 @@ impl CraftApp {
         let m = &self.state.make;
         let make = (!m.request.trim().is_empty() || !m.url.trim().is_empty() || !m.pictures.is_empty()).then(|| m.clone());
         Prefs {
+            teams: self.state.teams.clone(),
+            team_route: self.state.team_route,
+            team_lead: self.state.team_lead.clone(),
+            standby_codex: self.state.standby_codex,
             make,
             unsent,
             sidebar_folded: self.state.sidebar_folded,
@@ -1447,7 +1461,10 @@ impl CraftApp {
                 self.open_url = url;
             }
             ("project_play", Ok(v)) if v["already_running"].as_bool() == Some(true) => self.toast(tr("It's already open."), false),
-            ("project_play", Ok(v)) if !v["closed_at_once"].is_null() => self.toast(pins::quit_at_once(&v), true),
+            ("project_play", Ok(v)) if !v["closed_at_once"].is_null() => {
+                let (text, is_error) = pins::quit_at_once(&v);
+                self.toast(text, is_error)
+            }
             ("project_play", Ok(_)) => self.toast(tr("Starting… it opens in its own window."), false),
             ("project_play", Err(e)) => self.toast(format!("{} {}", tr("Couldn't start it."), e.for_people()), true),
             (
@@ -1981,6 +1998,7 @@ impl CraftApp {
                 Some(a) => format!("{sent}\n\n{}", a.for_ai()),
                 None => sent,
             };
+            let sent = craft_anything_ai::reply_prompt(&sent, &i18n::language());
             self.raw.record_sent(&raw_view::console_agent(self.state.backend.as_deref()), &sent);
             // One that is refused while an answer is still being worked on never ends of its own.
             if !c.is_busy() {
@@ -2331,7 +2349,14 @@ impl CraftApp {
             }
             Done::Facts(f) => self.facts_read(job, Some(f)),
             Done::PicturesAdded(added) => self.pictures_added(added),
-            Done::Created { ws, request, backend, pictures, attached, feed } => self.created(*ws, request, backend, pictures, attached, feed),
+            Done::Created { ws, request, backend, pictures, attached, feed, team } => {
+                if let Some((game, lead)) = team {
+                    self.state.teams.insert(ws.root.clone(), (backend.clone(), game, lead));
+                } else if !attached {
+                    self.state.teams.remove(&ws.root);
+                }
+                self.created(*ws, request, backend, pictures, attached, feed);
+            }
             Done::ProjectFeed { root, items } => self.conversation_read(job, root, items),
             Done::ProjectAnswer { root, id, shown, result, every_new_project } => self.answer_written(job, root, id, shown, result, every_new_project),
             Done::Thumb { path, image } => self.thumb_ready(path, image),

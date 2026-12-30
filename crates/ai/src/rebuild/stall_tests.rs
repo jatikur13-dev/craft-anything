@@ -70,7 +70,7 @@ fn run_idle_builder(create_app_dir: bool) -> (ToolError, Vec<Vec<Msg>>) {
     let mut kinds = KindRegistry::built_in();
     kinds.register(Arc::new(NeverBuilt));
     let opts = RunOptions { message: Some("Build the app".into()), kinds, max_rounds: 6, ..RunOptions::default() };
-    let error = worker.run(&mut ws, entry, Some(api), None, super::super::KeptHistory::default(), &opts).unwrap_err();
+    let error = worker.run(&mut ws, (entry, None), Some(api), None, super::super::KeptHistory::default(), &opts).unwrap_err();
     let requests = seen.lock().unwrap().clone();
     (error, requests)
 }
@@ -145,7 +145,7 @@ fn run_busy_builder(ws: &mut Workspace, seen: &Arc<Mutex<usize>>, message: Optio
     let mut kinds = KindRegistry::built_in();
     kinds.register(Arc::new(NeverBuilt));
     let opts = RunOptions { message: message.map(str::to_string), continuing: message.is_none(), kinds, max_rounds: 6, ..RunOptions::default() };
-    worker.run(ws, entry, Some(api), None, super::super::KeptHistory::default(), &opts).unwrap_err()
+    worker.run(ws, (entry, None), Some(api), None, super::super::KeptHistory::default(), &opts).unwrap_err()
 }
 
 #[test]
@@ -316,7 +316,7 @@ fn run_build_only_pausing(
     let mut kinds = KindRegistry::built_in();
     kinds.register(Arc::new(BuildOnlyKind { editor, check_runs: Arc::clone(check_runs), pause }));
     let opts = RunOptions { message: message.map(str::to_string), continuing: message.is_none(), kinds, max_rounds, ..RunOptions::default() };
-    worker.run(ws, entry, Some(api), None, kept, &opts)
+    worker.run(ws, (entry, None), Some(api), None, kept, &opts)
 }
 
 /// #2178: a missing build tool stops verification without asking the builder to refine app/ or
@@ -693,7 +693,7 @@ fn run_paid_build(ws: &mut Workspace, auto_mode: bool, priced: bool, cards: Vec<
     let mut kinds = KindRegistry::built_in();
     kinds.register(Arc::new(NeverBuilt));
     let opts = RunOptions { message: Some("Build the app".into()), kinds, max_rounds: 6, ..RunOptions::default() };
-    let error = worker.run(ws, entry, Some(api), None, super::super::KeptHistory::default(), &opts).unwrap_err();
+    let error = worker.run(ws, (entry, None), Some(api), None, super::super::KeptHistory::default(), &opts).unwrap_err();
     done.store(true, Ordering::SeqCst);
     person.join().unwrap();
     let sent = seen.lock().unwrap().len();
@@ -854,7 +854,7 @@ fn run_limits_build(mut worker: Worker, ws: &mut Workspace, key_billed: bool, an
     let mut kinds = KindRegistry::built_in();
     kinds.register(Arc::new(NeverBuilt));
     let opts = RunOptions { message: Some("Build the app".into()), kinds, max_rounds: 6, ..RunOptions::default() };
-    let end = worker.run(ws, entry, Some(api), None, super::super::KeptHistory::default(), &opts);
+    let end = worker.run(ws, (entry, None), Some(api), None, super::super::KeptHistory::default(), &opts);
     done.store(true, Ordering::SeqCst);
     let cards = person.join().unwrap();
     let lines = rx.try_iter().filter_map(|e| if let RunEvent::Agent(AgentEvent::Status { text }) = e { Some(text) } else { None }).collect();
@@ -1094,7 +1094,7 @@ fn run_held_build(ws: &mut Workspace, auto_mode: bool, first_input: u64, cards: 
     let mut kinds = KindRegistry::built_in();
     kinds.register(Arc::new(NeverBuilt));
     let opts = RunOptions { message: Some("Build the app".into()), kinds, max_rounds: 1, ..RunOptions::default() };
-    let error = worker.run(ws, entry, Some(api), None, super::super::KeptHistory::default(), &opts).unwrap_err();
+    let error = worker.run(ws, (entry, None), Some(api), None, super::super::KeptHistory::default(), &opts).unwrap_err();
     done.store(true, Ordering::SeqCst);
     person.join().unwrap();
     let sent = seen.lock().unwrap().len();

@@ -284,9 +284,20 @@ fn engine_choices(app: &mut CraftApp, ui: &mut Ui) {
         ui.add_space(theme::space::LG);
         crate::engine_ui::build_with(app, ui);
         ui.add_space(theme::space::LG);
-        let on = app.state.make.generate_assets;
-        crate::engine_ui::assets_toggle(app, ui, on);
-        extracted_by(app, ui);
+        if app.state.team_route == crate::state::TeamRoute::Craft && !app.state.make.mine {
+            ui.label(tr("Game reference (optional)"));
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut app.state.make.game_reference)
+                    .desired_width(f32::INFINITY)
+                    .hint_text(tr("Full path to a video or a folder with game evidence and assets")),
+            );
+            widgets::named(field, "Game reference");
+            ui.small(tr("Your selected agents can read sampled frames, notes and local assets. Paid generation is off."));
+        } else {
+            let on = app.state.make.generate_assets;
+            crate::engine_ui::assets_toggle(app, ui, on);
+            extracted_by(app, ui);
+        }
     }
 }
 
